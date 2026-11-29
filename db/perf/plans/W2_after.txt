@@ -1,0 +1,25 @@
+UPDATE tasks SET priority = priority % 5 + 1
+        WHERE task_id IN (SELECT task_id FROM tasks ORDER BY task_id LIMIT 10000)
+
+Update on tasks  (cost=805.95..7186.44 rows=0 width=0) (actual time=164.625..164.629 rows=0 loops=1)
+  Buffers: shared hit=272862 read=5 dirtied=207 written=215
+  ->  Hash Semi Join  (cost=805.95..7186.44 rows=10000 width=36) (actual time=9.852..31.910 rows=10000 loops=1)
+        Hash Cond: (tasks.task_id = "ANY_subquery".task_id)
+        Buffers: shared hit=33278
+        ->  Seq Scan on tasks  (cost=0.00..5829.45 rows=129445 width=12) (actual time=0.006..13.324 rows=100045 loops=1)
+              Buffers: shared hit=4535
+        ->  Hash  (cost=680.95..680.95 rows=10000 width=32) (actual time=9.759..9.761 rows=10000 loops=1)
+              Buckets: 16384  Batches: 1  Memory Usage: 753kB
+              Buffers: shared hit=28743
+              ->  Subquery Scan on "ANY_subquery"  (cost=0.42..680.95 rows=10000 width=32) (actual time=0.036..8.448 rows=10000 loops=1)
+                    Buffers: shared hit=28743
+                    ->  Limit  (cost=0.42..580.95 rows=10000 width=4) (actual time=0.015..7.429 rows=10000 loops=1)
+                          Buffers: shared hit=28743
+                          ->  Index Only Scan using tasks_pkey on tasks tasks_1  (cost=0.42..7515.09 rows=129445 width=4) (actual time=0.015..6.952 rows=10000 loops=1)
+                                Heap Fetches: 28669
+                                Buffers: shared hit=28743
+Planning:
+  Buffers: shared hit=321
+Planning Time: 1.364 ms
+Trigger trg_tasks_audit: time=445.622 calls=10000
+Execution Time: 611.161 ms

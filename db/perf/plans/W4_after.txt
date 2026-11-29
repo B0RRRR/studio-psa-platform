@@ -1,0 +1,16 @@
+DELETE FROM tasks WHERE project_id = 534
+
+Delete on tasks  (cost=0.29..276.43 rows=0 width=0) (actual time=0.189..0.189 rows=0 loops=1)
+  Buffers: shared hit=216
+  ->  Index Scan using ix_tasks_project_assignee on tasks  (cost=0.29..276.43 rows=151 width=6) (actual time=0.036..0.055 rows=100 loops=1)
+        Index Cond: (project_id = 534)
+        Buffers: shared hit=7
+Planning:
+  Buffers: shared hit=116
+Planning Time: 0.342 ms
+Trigger for constraint comments_task_id_fkey: time=1.069 calls=100
+Trigger for constraint marks_tasks_task_id_fkey: time=0.617 calls=100
+Trigger for constraint task_status_history_task_id_fkey: time=0.745 calls=100
+Trigger for constraint worklogs_task_id_fkey: time=0.644 calls=100
+Trigger trg_tasks_audit: time=4.531 calls=100
+Execution Time: 7.933 ms

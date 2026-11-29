@@ -1,0 +1,14 @@
+UPDATE tasks SET sprint_id = 5904 WHERE task_id = 52259
+
+Update on tasks  (cost=0.29..8.31 rows=0 width=0) (actual time=9.331..9.331 rows=0 loops=1)
+  Buffers: shared hit=2196
+  ->  Index Scan using tasks_pkey on tasks  (cost=0.29..8.31 rows=1 width=10) (actual time=0.032..0.033 rows=1 loops=1)
+        Index Cond: (task_id = 52259)
+        Buffers: shared hit=5
+Planning:
+  Buffers: shared hit=88
+Planning Time: 0.309 ms
+Trigger for constraint fk_tasks_sprint: time=0.099 calls=1
+Trigger trg_tasks_audit: time=0.685 calls=1
+Trigger trg_tasks_sprint_capacity: time=8.627 calls=1
+Execution Time: 10.186 ms

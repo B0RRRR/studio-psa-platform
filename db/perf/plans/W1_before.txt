@@ -1,0 +1,17 @@
+INSERT INTO tasks (project_id, title, estimate_hours, priority)
+        SELECT 531, 'Пакетная задача ' || g, 4, 3 FROM generate_series(1, 10000) AS g
+
+Insert on tasks  (cost=0.00..300.00 rows=0 width=0) (actual time=55.201..55.202 rows=0 loops=1)
+  Buffers: shared hit=79657 dirtied=160 written=160
+  ->  Function Scan on generate_series g  (cost=0.00..300.00 rows=10000 width=558) (actual time=0.778..6.480 rows=10000 loops=1)
+        Buffers: shared hit=10012
+Planning:
+  Buffers: shared hit=30
+Planning Time: 0.189 ms
+Trigger for constraint tasks_project_id_fkey: time=44.860 calls=10000
+Trigger for constraint fk_tasks_sprint: time=5.349 calls=10000
+Trigger for constraint fk_tasks_assignee_member: time=3.845 calls=10000
+Trigger trg_tasks_audit: time=316.911 calls=10000
+Trigger trg_tasks_sprint_capacity: time=6.656 calls=10000
+Trigger trg_tasks_status_log: time=314.531 calls=10000
+Execution Time: 743.679 ms
