@@ -1,25 +1,25 @@
 UPDATE tasks SET priority = priority % 5 + 1
         WHERE task_id IN (SELECT task_id FROM tasks ORDER BY task_id LIMIT 10000)
 
-Update on tasks  (cost=541.72..5492.40 rows=0 width=0) (actual time=100.990..100.993 rows=0 loops=1)
-  Buffers: shared hit=179060 dirtied=176 written=176
-  ->  Hash Semi Join  (cost=541.72..5492.40 rows=10000 width=36) (actual time=8.890..27.901 rows=10000 loops=1)
+Update on tasks  (cost=542.28..5492.96 rows=0 width=0) (actual time=101.369..101.371 rows=0 loops=1)
+  Buffers: shared hit=179293 dirtied=178 written=231
+  ->  Hash Semi Join  (cost=542.28..5492.96 rows=10000 width=36) (actual time=8.779..27.137 rows=10000 loops=1)
         Hash Cond: (tasks.task_id = "ANY_subquery".task_id)
-        Buffers: shared hit=25397
-        ->  Seq Scan on tasks  (cost=0.00..4314.35 rows=161935 width=12) (actual time=0.003..10.837 rows=100045 loops=1)
+        Buffers: shared hit=25772
+        ->  Seq Scan on tasks  (cost=0.00..4314.35 rows=161935 width=12) (actual time=0.003..11.108 rows=100045 loops=1)
               Buffers: shared hit=2695
-        ->  Hash  (cost=416.72..416.72 rows=10000 width=32) (actual time=8.794..8.796 rows=10000 loops=1)
+        ->  Hash  (cost=417.28..417.28 rows=10000 width=32) (actual time=8.692..8.693 rows=10000 loops=1)
               Buckets: 16384  Batches: 1  Memory Usage: 753kB
-              Buffers: shared hit=22702
-              ->  Subquery Scan on "ANY_subquery"  (cost=0.42..416.72 rows=10000 width=32) (actual time=0.034..7.386 rows=10000 loops=1)
-                    Buffers: shared hit=22702
-                    ->  Limit  (cost=0.42..316.72 rows=10000 width=4) (actual time=0.014..6.320 rows=10000 loops=1)
-                          Buffers: shared hit=22702
-                          ->  Index Only Scan using tasks_pkey on tasks tasks_1  (cost=0.42..5122.45 rows=161935 width=4) (actual time=0.014..5.851 rows=10000 loops=1)
-                                Heap Fetches: 22651
-                                Buffers: shared hit=22702
+              Buffers: shared hit=23077
+              ->  Subquery Scan on "ANY_subquery"  (cost=0.42..417.28 rows=10000 width=32) (actual time=0.029..7.458 rows=10000 loops=1)
+                    Buffers: shared hit=23077
+                    ->  Limit  (cost=0.42..317.28 rows=10000 width=4) (actual time=0.013..6.460 rows=10000 loops=1)
+                          Buffers: shared hit=23077
+                          ->  Index Only Scan using tasks_pkey on tasks tasks_1  (cost=0.42..5131.45 rows=161935 width=4) (actual time=0.013..5.990 rows=10000 loops=1)
+                                Heap Fetches: 23025
+                                Buffers: shared hit=23077
 Planning:
   Buffers: shared hit=273
-Planning Time: 1.099 ms
-Trigger trg_tasks_audit: time=456.789 calls=10000
-Execution Time: 558.792 ms
+Planning Time: 1.639 ms
+Trigger trg_tasks_audit: time=441.052 calls=10000
+Execution Time: 543.435 ms

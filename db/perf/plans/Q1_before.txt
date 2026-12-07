@@ -4,48 +4,48 @@ SELECT task_key, title, status, priority, due_date, assignee_name, marks
         ORDER BY priority, due_date NULLS LAST, task_id
         LIMIT 20
 
-Limit  (cost=262.42..715.67 rows=20 width=143) (actual time=0.533..0.648 rows=20 loops=1)
-  Buffers: shared hit=326
-  ->  Result  (cost=262.42..851.65 rows=26 width=143) (actual time=0.532..0.646 rows=20 loops=1)
-        Buffers: shared hit=326
-        ->  Sort  (cost=262.42..262.49 rows=26 width=111) (actual time=0.469..0.470 rows=20 loops=1)
+Limit  (cost=263.11..1116.36 rows=20 width=143) (actual time=0.709..0.946 rows=20 loops=1)
+  Buffers: shared hit=337
+  ->  Result  (cost=263.11..1372.33 rows=26 width=143) (actual time=0.708..0.944 rows=20 loops=1)
+        Buffers: shared hit=337
+        ->  Sort  (cost=263.11..263.17 rows=26 width=111) (actual time=0.632..0.634 rows=20 loops=1)
               Sort Key: t.priority, t.due_date, t.task_id
               Sort Method: quicksort  Memory: 28kB
               Buffers: shared hit=102
-              ->  Hash Left Join  (cost=68.01..261.81 rows=26 width=111) (actual time=0.419..0.434 rows=25 loops=1)
+              ->  Hash Left Join  (cost=68.01..262.49 rows=26 width=111) (actual time=0.564..0.582 rows=25 loops=1)
                     Hash Cond: (t.assignee_id = u.user_id)
                     Buffers: shared hit=93
-                    ->  Nested Loop  (cost=0.69..194.17 rows=26 width=65) (actual time=0.056..0.066 rows=25 loops=1)
+                    ->  Nested Loop  (cost=0.69..194.85 rows=26 width=65) (actual time=0.084..0.096 rows=25 loops=1)
                           Buffers: shared hit=71
-                          ->  Index Scan using uq_projects_customer on projects p  (cost=0.28..8.29 rows=1 width=9) (actual time=0.011..0.011 rows=1 loops=1)
+                          ->  Index Scan using uq_projects_customer on projects p  (cost=0.28..8.29 rows=1 width=9) (actual time=0.019..0.020 rows=1 loops=1)
                                 Index Cond: (project_id = 531)
                                 Buffers: shared hit=3
-                          ->  Index Scan using uq_tasks_project_title on tasks t  (cost=0.42..185.62 rows=26 width=68) (actual time=0.045..0.051 rows=25 loops=1)
+                          ->  Index Scan using uq_tasks_project_title on tasks t  (cost=0.42..186.30 rows=26 width=68) (actual time=0.064..0.072 rows=25 loops=1)
                                 Index Cond: (project_id = 531)
                                 Filter: ((status)::text <> 'done'::text)
                                 Rows Removed by Filter: 75
                                 Buffers: shared hit=68
-                    ->  Hash  (cost=42.14..42.14 rows=2014 width=27) (actual time=0.341..0.341 rows=2014 loops=1)
+                    ->  Hash  (cost=42.14..42.14 rows=2014 width=27) (actual time=0.456..0.456 rows=2014 loops=1)
                           Buckets: 2048  Batches: 1  Memory Usage: 135kB
                           Buffers: shared hit=22
-                          ->  Seq Scan on users u  (cost=0.00..42.14 rows=2014 width=27) (actual time=0.002..0.127 rows=2014 loops=1)
+                          ->  Seq Scan on users u  (cost=0.00..42.14 rows=2014 width=27) (actual time=0.003..0.184 rows=2014 loops=1)
                                 Buffers: shared hit=22
         SubPlan 1
-          ->  Aggregate  (cost=22.63..22.64 rows=1 width=32) (actual time=0.008..0.008 rows=1 loops=20)
-                Buffers: shared hit=224
-                ->  Sort  (cost=22.62..22.62 rows=1 width=7) (actual time=0.008..0.008 rows=1 loops=20)
+          ->  Aggregate  (cost=42.63..42.64 rows=1 width=32) (actual time=0.015..0.015 rows=1 loops=20)
+                Buffers: shared hit=235
+                ->  Sort  (cost=42.62..42.62 rows=1 width=7) (actual time=0.014..0.014 rows=1 loops=20)
                       Sort Key: m.name
                       Sort Method: quicksort  Memory: 25kB
-                      Buffers: shared hit=224
-                      ->  Nested Loop  (cost=0.29..22.61 rows=1 width=7) (actual time=0.005..0.006 rows=1 loops=20)
-                            Buffers: shared hit=221
-                            ->  Seq Scan on marks m  (cost=0.00..1.05 rows=5 width=11) (actual time=0.000..0.000 rows=5 loops=20)
+                      Buffers: shared hit=235
+                      ->  Nested Loop  (cost=0.29..42.61 rows=1 width=7) (actual time=0.011..0.012 rows=1 loops=20)
+                            Buffers: shared hit=232
+                            ->  Seq Scan on marks m  (cost=0.00..1.05 rows=5 width=11) (actual time=0.000..0.001 rows=5 loops=20)
                                   Buffers: shared hit=20
-                            ->  Index Only Scan using marks_tasks_pkey on marks_tasks mt  (cost=0.29..4.31 rows=1 width=4) (actual time=0.001..0.001 rows=0 loops=100)
+                            ->  Index Only Scan using marks_tasks_pkey on marks_tasks mt  (cost=0.29..8.31 rows=1 width=4) (actual time=0.002..0.002 rows=0 loops=100)
                                   Index Cond: ((mark_id = m.mark_id) AND (task_id = t.task_id))
-                                  Heap Fetches: 0
-                                  Buffers: shared hit=201
+                                  Heap Fetches: 12
+                                  Buffers: shared hit=212
 Planning:
   Buffers: shared hit=478
-Planning Time: 1.244 ms
-Execution Time: 0.758 ms
+Planning Time: 3.931 ms
+Execution Time: 1.072 ms

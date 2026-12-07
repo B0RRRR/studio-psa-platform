@@ -1,0 +1,188 @@
+WITH params AS (
+    SELECT DATE '2026-11-14' AS report_date
+), role_counts AS (
+    SELECT user_id,
+           role,
+           count(*) AS cnt,
+           ROW_NUMBER() OVER (
+               PARTITION BY user_id
+               ORDER BY count(*) DESC,
+                        array_position(ARRAY['manager', 'developer', 'analyst', 'tester'], role::text)
+           ) AS rn
+    FROM project_members
+    GROUP BY user_id, role
+), main_role AS (
+    SELECT user_id, role AS main_role
+    FROM role_counts
+    WHERE rn = 1
+), active_alloc AS (
+    SELECT pm.user_id,
+           sum(pm.allocation_pct) AS active_allocation_pct
+    FROM project_members pm
+    JOIN projects p ON p.project_id = pm.project_id
+    WHERE p.status = 'active'
+    GROUP BY pm.user_id
+), wl_stats AS (
+    SELECT w.user_id,
+           COALESCE(sum(w.hours) FILTER (WHERE p.customer_id IS NOT NULL), 0) AS billable_hours,
+           COALESCE(sum(w.hours) FILTER (WHERE p.customer_id IS NULL), 0)     AS internal_hours,
+           COALESCE(sum(w.hours), 0)                                          AS total_hours,
+           round(COALESCE(sum(w.hours * COALESCE(er.hourly_cost, 0)), 0), 2)  AS total_cost
+    FROM worklogs w
+    JOIN tasks t    ON t.task_id = w.task_id
+    JOIN projects p ON p.project_id = t.project_id
+    CROSS JOIN params pr
+    LEFT JOIN employee_rates er
+           ON er.user_id = w.user_id
+          AND w.work_date >= er.valid_from
+          AND (er.valid_to IS NULL OR w.work_date <= er.valid_to)
+    WHERE w.work_date <= pr.report_date
+    GROUP BY w.user_id
+), combined AS (
+    SELECT u.user_id,
+           u.full_name,
+           COALESCE(mr.main_role, 'unassigned')         AS main_role,
+           COALESCE(aa.active_allocation_pct, 0)        AS active_allocation_pct,
+           100 - COALESCE(aa.active_allocation_pct, 0)  AS free_capacity_pct,
+           COALESCE(ws.billable_hours, 0)               AS billable_hours,
+           COALESCE(ws.internal_hours, 0)               AS internal_hours,
+           COALESCE(ws.total_hours, 0)                  AS total_hours,
+           COALESCE(ws.total_cost, 0)                   AS total_cost
+    FROM users u
+    LEFT JOIN main_role mr    ON mr.user_id = u.user_id
+    LEFT JOIN active_alloc aa ON aa.user_id = u.user_id
+    LEFT JOIN wl_stats ws     ON ws.user_id = u.user_id
+    WHERE COALESCE(aa.active_allocation_pct, 0) > 0
+       OR COALESCE(ws.total_hours, 0) > 0
+)
+SELECT user_id,
+       full_name,
+       main_role,
+       active_allocation_pct,
+       free_capacity_pct,
+       billable_hours,
+       internal_hours,
+       total_hours,
+       round(100.0 * billable_hours / NULLIF(total_hours, 0), 1)                           AS billable_pct,
+       total_cost,
+       round(100.0 * billable_hours / NULLIF(sum(billable_hours) OVER (), 0), 1)           AS billable_share_pct,
+       RANK() OVER (PARTITION BY main_role ORDER BY billable_hours DESC, total_hours DESC) AS role_billable_rank,
+       RANK() OVER (ORDER BY billable_hours DESC, total_hours DESC)                        AS studio_rank
+FROM combined
+ORDER BY main_role, role_billable_rank, full_name
+
+Incremental Sort  (cost=15190.28..15296.64 rows=1119 width=283) (actual time=144.364..145.170 rows=2012 loops=1)
+  Sort Key: (COALESCE(role_counts.role, 'unassigned'::character varying)), (rank() OVER (?)), u.full_name
+  Presorted Key: (COALESCE(role_counts.role, 'unassigned'::character varying))
+  Full-sort Groups: 3  Sort Method: quicksort  Average Memory: 33kB  Peak Memory: 33kB
+  Pre-sorted Groups: 2  Sort Method: quicksort  Average Memory: 158kB  Peak Memory: 158kB
+  Buffers: shared hit=2885
+  ->  WindowAgg  (cost=15180.03..15244.38 rows=1119 width=283) (actual time=143.499..144.518 rows=2012 loops=1)
+        Buffers: shared hit=2879
+        ->  WindowAgg  (cost=15180.03..15205.21 rows=1119 width=275) (actual time=142.177..143.082 rows=2012 loops=1)
+              Buffers: shared hit=2879
+              ->  Sort  (cost=15180.03..15182.83 rows=1119 width=267) (actual time=142.174..142.249 rows=2012 loops=1)
+                    Sort Key: (COALESCE(role_counts.role, 'unassigned'::character varying)), (COALESCE(ws.billable_hours, '0'::numeric)) DESC, (COALESCE(ws.total_hours, '0'::numeric)) DESC
+                    Sort Method: quicksort  Memory: 295kB
+                    Buffers: shared hit=2879
+                    ->  WindowAgg  (cost=15100.99..15123.37 rows=1119 width=267) (actual time=139.923..140.589 rows=2012 loops=1)
+                          Buffers: shared hit=2876
+                          ->  Sort  (cost=15100.99..15103.79 rows=1119 width=259) (actual time=139.920..140.001 rows=2012 loops=1)
+                                Sort Key: (COALESCE(ws.billable_hours, '0'::numeric)) DESC, (COALESCE(ws.total_hours, '0'::numeric)) DESC
+                                Sort Method: quicksort  Memory: 279kB
+                                Buffers: shared hit=2876
+                                ->  Hash Left Join  (cost=14987.33..15044.32 rows=1119 width=259) (actual time=137.905..139.031 rows=2012 loops=1)
+                                      Hash Cond: (u.user_id = role_counts.user_id)
+                                      Buffers: shared hit=2876
+                                      ->  Hash Left Join  (cost=14628.58..14681.32 rows=1119 width=163) (actual time=132.916..133.752 rows=2012 loops=1)
+                                            Hash Cond: (u.user_id = ws.user_id)
+                                            Filter: ((COALESCE(aa.active_allocation_pct, '0'::bigint) > 0) OR (COALESCE(ws.total_hours, '0'::numeric) > '0'::numeric))
+                                            Rows Removed by Filter: 2
+                                            Buffers: shared hit=2788
+                                            ->  Hash Left Join  (cost=236.78..284.22 rows=2014 width=35) (actual time=2.086..2.607 rows=2014 loops=1)
+                                                  Hash Cond: (u.user_id = aa.user_id)
+                                                  Buffers: shared hit=79
+                                                  ->  Seq Scan on users u  (cost=0.00..42.14 rows=2014 width=27) (actual time=0.003..0.133 rows=2014 loops=1)
+                                                        Buffers: shared hit=22
+                                                  ->  Hash  (cost=211.62..211.62 rows=2013 width=12) (actual time=2.060..2.062 rows=2012 loops=1)
+                                                        Buckets: 2048  Batches: 1  Memory Usage: 103kB
+                                                        Buffers: shared hit=57
+                                                        ->  Subquery Scan on aa  (cost=171.36..211.62 rows=2013 width=12) (actual time=1.602..1.859 rows=2012 loops=1)
+                                                              Buffers: shared hit=57
+                                                              ->  HashAggregate  (cost=171.36..191.49 rows=2013 width=12) (actual time=1.602..1.751 rows=2012 loops=1)
+                                                                    Group Key: pm.user_id
+                                                                    Batches: 1  Memory Usage: 241kB
+                                                                    Buffers: shared hit=57
+                                                                    ->  Hash Join  (cost=35.14..153.32 rows=3607 width=6) (actual time=0.222..1.140 rows=3617 loops=1)
+                                                                          Hash Cond: (pm.project_id = p.project_id)
+                                                                          Buffers: shared hit=57
+                                                                          ->  Seq Scan on project_members pm  (cost=0.00..102.29 rows=6029 width=10) (actual time=0.047..0.459 rows=6029 loops=1)
+                                                                                Buffers: shared hit=42
+                                                                          ->  Hash  (cost=27.60..27.60 rows=603 width=4) (actual time=0.146..0.147 rows=603 loops=1)
+                                                                                Buckets: 1024  Batches: 1  Memory Usage: 30kB
+                                                                                Buffers: shared hit=15
+                                                                                ->  Seq Scan on projects p  (cost=0.00..27.60 rows=603 width=4) (actual time=0.005..0.088 rows=603 loops=1)
+                                                                                      Filter: ((status)::text = 'active'::text)
+                                                                                      Rows Removed by Filter: 405
+                                                                                      Buffers: shared hit=15
+                                            ->  Hash  (cost=14366.71..14366.71 rows=2007 width=132) (actual time=130.810..130.812 rows=2011 loops=1)
+                                                  Buckets: 2048  Batches: 1  Memory Usage: 141kB
+                                                  Buffers: shared hit=2709
+                                                  ->  Subquery Scan on ws  (cost=14301.49..14366.71 rows=2007 width=132) (actual time=129.356..130.496 rows=2011 loops=1)
+                                                        Buffers: shared hit=2709
+                                                        ->  HashAggregate  (cost=14301.49..14346.64 rows=2007 width=132) (actual time=129.356..130.363 rows=2011 loops=1)
+                                                              Group Key: w.user_id
+                                                              Batches: 1  Memory Usage: 2929kB
+                                                              Buffers: shared hit=2709
+                                                              ->  Hash Left Join  (cost=4070.05..12255.94 rows=136370 width=19) (actual time=20.570..94.228 rows=136375 loops=1)
+                                                                    Hash Cond: (w.user_id = er.user_id)
+                                                                    Join Filter: ((w.work_date >= er.valid_from) AND ((er.valid_to IS NULL) OR (w.work_date <= er.valid_to)))
+                                                                    Rows Removed by Join Filter: 136339
+                                                                    Buffers: shared hit=2709
+                                                                    ->  Hash Join  (cost=3953.69..7378.84 rows=136370 width=18) (actual time=19.808..67.862 rows=136375 loops=1)
+                                                                          Hash Cond: (t.project_id = p_1.project_id)
+                                                                          Buffers: shared hit=2683
+                                                                          ->  Hash Join  (cost=3916.01..6981.68 rows=136370 width=18) (actual time=19.611..53.113 rows=136375 loops=1)
+                                                                                Hash Cond: (w.task_id = t.task_id)
+                                                                                Buffers: shared hit=2668
+                                                                                ->  Seq Scan on worklogs w  (cost=0.00..2707.69 rows=136370 width=18) (actual time=0.002..11.027 rows=136375 loops=1)
+                                                                                      Filter: (work_date <= '2026-11-14'::date)
+                                                                                      Buffers: shared hit=1003
+                                                                                ->  Hash  (cost=2665.45..2665.45 rows=100045 width=8) (actual time=18.997..18.997 rows=100045 loops=1)
+                                                                                      Buckets: 131072  Batches: 1  Memory Usage: 4933kB
+                                                                                      Buffers: shared hit=1665
+                                                                                      ->  Seq Scan on tasks t  (cost=0.00..2665.45 rows=100045 width=8) (actual time=0.004..8.186 rows=100045 loops=1)
+                                                                                            Buffers: shared hit=1665
+                                                                          ->  Hash  (cost=25.08..25.08 rows=1008 width=8) (actual time=0.178..0.179 rows=1008 loops=1)
+                                                                                Buckets: 1024  Batches: 1  Memory Usage: 46kB
+                                                                                Buffers: shared hit=15
+                                                                                ->  Seq Scan on projects p_1  (cost=0.00..25.08 rows=1008 width=8) (actual time=0.005..0.084 rows=1008 loops=1)
+                                                                                      Buffers: shared hit=15
+                                                                    ->  Hash  (cost=66.16..66.16 rows=4016 width=17) (actual time=0.730..0.731 rows=4016 loops=1)
+                                                                          Buckets: 4096  Batches: 1  Memory Usage: 229kB
+                                                                          Buffers: shared hit=26
+                                                                          ->  Seq Scan on employee_rates er  (cost=0.00..66.16 rows=4016 width=17) (actual time=0.009..0.295 rows=4016 loops=1)
+                                                                                Buffers: shared hit=26
+                                      ->  Hash  (cost=358.62..358.62 rows=10 width=12) (actual time=4.966..4.966 rows=2013 loops=1)
+                                            Buckets: 2048 (originally 1024)  Batches: 1 (originally 1)  Memory Usage: 107kB
+                                            Buffers: shared hit=88
+                                            ->  Subquery Scan on role_counts  (cost=283.13..358.62 rows=10 width=12) (actual time=3.600..4.780 rows=2013 loops=1)
+                                                  Filter: (role_counts.rn = 1)
+                                                  Buffers: shared hit=88
+                                                  ->  WindowAgg  (cost=283.13..333.46 rows=2013 width=32) (actual time=3.599..4.653 rows=2013 loops=1)
+                                                        Run Condition: (row_number() OVER (?) <= 1)
+                                                        Buffers: shared hit=88
+                                                        ->  Sort  (cost=283.13..288.17 rows=2013 width=24) (actual time=3.594..3.776 rows=5017 loops=1)
+                                                              Sort Key: project_members.user_id, (count(*)) DESC, (array_position('{manager,developer,analyst,tester}'::text[], (project_members.role)::text))
+                                                              Sort Method: quicksort  Memory: 467kB
+                                                              Buffers: shared hit=88
+                                                              ->  HashAggregate  (cost=147.51..172.67 rows=2013 width=24) (actual time=1.681..2.436 rows=5017 loops=1)
+                                                                    Group Key: project_members.user_id, project_members.role
+                                                                    Batches: 1  Memory Usage: 721kB
+                                                                    Buffers: shared hit=85
+                                                                    ->  Seq Scan on project_members  (cost=0.00..102.29 rows=6029 width=12) (actual time=0.005..0.390 rows=6029 loops=1)
+                                                                          Buffers: shared hit=42
+Planning:
+  Buffers: shared hit=597
+Planning Time: 4.963 ms
+Execution Time: 146.381 ms

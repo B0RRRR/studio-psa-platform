@@ -1,10 +1,10 @@
 SELECT old_status, new_status, changed_at, changed_by
         FROM task_status_history WHERE task_id = 52189 ORDER BY changed_at
 
-Index Scan using ix_history_task on task_status_history  (cost=0.42..13.81 rows=4 width=26) (actual time=0.015..0.016 rows=4 loops=1)
+Index Scan using ix_history_task on task_status_history  (cost=0.42..13.84 rows=4 width=26) (actual time=0.011..0.012 rows=4 loops=1)
   Index Cond: (task_id = 52189)
   Buffers: shared hit=4
 Planning:
   Buffers: shared hit=125
-Planning Time: 0.333 ms
-Execution Time: 0.054 ms
+Planning Time: 0.741 ms
+Execution Time: 0.042 ms

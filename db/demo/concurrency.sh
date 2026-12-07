@@ -108,5 +108,78 @@ echo "=== 3. Проверка без блокировки, SERIALIZABLE, пов�
 echo "$NAIVE" | q
 run_pair "SERIALIZABLE" session_retry
 
+# ---------------------------------------------------------------- PSA: этапы договора (PM008) и аллокация (PM010)
+echo
+echo "=== 4. Конкурентное добавление этапов оплаты к одному договору (FOR UPDATE, PM008) ==="
+PID_MS=$(q <<'SQL'
+SELECT create_project(
+    'Демо: конкурентные этапы', 'CMS', 1, '2026-11-16', '2027-02-28',
+    (SELECT customer_id FROM customers LIMIT 1), NULL, '[]',
+    '{"number": "Д-CONC/001", "signed_on": "2026-11-16", "amount": 1000000, "budget_hours": 300}'
+);
+SQL
+)
+
+ms_session() {
+    local name=$1 title=$2 pause=$3 out
+    out=$(psql -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=verbose 2>&1 <<SQL
+BEGIN ISOLATION LEVEL READ COMMITTED;
+SELECT to_char(clock_timestamp(), 'HH24:MI:SS.MS') || ' добавляю этап «$title» на 600 000 ₽';
+INSERT INTO contract_milestones (project_id, title, amount, due_date)
+VALUES ($PID_MS, '$title', 600000, '2026-12-20');
+SELECT pg_sleep($pause);
+COMMIT;
+SQL
+    )
+    local rc=$?
+    echo "$out" | grep -v '^$' | grep -v '^LOCATION' | sed "s/^/  [$name] /"
+    [ $rc -ne 0 ] && echo "  [$name] $(ts) транзакция отменена" || echo "  [$name] $(ts) COMMIT"
+}
+
+ms_session M1 "Этап A" 1.5 &
+sleep 0.3
+ms_session M2 "Этап B" 0 &
+wait
+q -c "SELECT 'итог: сумма этапов ' || COALESCE(sum(m.amount), 0) || ' из ' || c.amount ||
+             CASE WHEN COALESCE(sum(m.amount), 0) > c.amount THEN ' — ИНВАРИАНТ НАРУШЕН' ELSE ' — инвариант соблюдён' END
+      FROM contracts c LEFT JOIN contract_milestones m USING (project_id)
+      WHERE c.project_id = $PID_MS GROUP BY c.project_id"
+
+echo
+echo "=== 5. Конкурентная аллокация сотрудника в два активных проекта (FOR NO KEY UPDATE, PM010) ==="
+read -r FREE_U P_AL1 P_AL2 <<<"$(q <<'SQL'
+INSERT INTO users (full_name, email) VALUES ('Свободный Сотрудник', 'free.conc@example.com') RETURNING user_id \gset u_
+SELECT create_project('Демо: аллокация 1', 'AL1', 1, '2026-11-16') AS p1 \gset
+SELECT create_project('Демо: аллокация 2', 'AL2', 2, '2026-11-16') AS p2 \gset
+UPDATE projects SET status = 'active' WHERE project_id IN (:p1, :p2);
+SELECT :u_user_id || ' ' || :p1 || ' ' || :p2;
+SQL
+)"
+
+alloc_session() {
+    local name=$1 pid=$2 pause=$3 out
+    out=$(psql -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=verbose 2>&1 <<SQL
+BEGIN ISOLATION LEVEL READ COMMITTED;
+SELECT to_char(clock_timestamp(), 'HH24:MI:SS.MS') || ' назначаю сотрудника $FREE_U в проект $pid на 60 %';
+INSERT INTO project_members (project_id, user_id, role, allocation_pct)
+VALUES ($pid, $FREE_U, 'developer', 60);
+SELECT pg_sleep($pause);
+COMMIT;
+SQL
+    )
+    local rc=$?
+    echo "$out" | grep -v '^$' | grep -v '^LOCATION' | sed "s/^/  [$name] /"
+    [ $rc -ne 0 ] && echo "  [$name] $(ts) транзакция отменена" || echo "  [$name] $(ts) COMMIT"
+}
+
+alloc_session A1 "$P_AL1" 1.5 &
+sleep 0.3
+alloc_session A2 "$P_AL2" 0 &
+wait
+q -c "SELECT 'итог: активная аллокация сотрудника $FREE_U = ' || COALESCE(sum(pm.allocation_pct), 0) || ' %' ||
+             CASE WHEN COALESCE(sum(pm.allocation_pct), 0) > 100 THEN ' — ИНВАРИАНТ НАРУШЕН' ELSE ' — инвариант соблюдён' END
+      FROM project_members pm JOIN projects p USING (project_id)
+      WHERE pm.user_id = $FREE_U AND p.status = 'active'"
+
 rm -f "$GUARD"
 dropdb $DB

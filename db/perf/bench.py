@@ -53,6 +53,10 @@ QUERIES = [
         JOIN users u ON u.user_id = pm.user_id
         WHERE p.status = 'active'"""),
     ("Q6", "Отчёт о рисках по всем действующим проектам (reports.sql, отчёт 1)", None),
+    ("Q7", "P&L и маржинальность договоров по активному проекту (v_contract_pnl)", """
+        SELECT code, contract_amount, invoiced_amount, paid_amount, fact_cost, forecast_cost, margin_pct, verdict
+        FROM v_contract_pnl WHERE project_id = {pid}"""),
+    ("Q8", "Отчёт 4: Утилизация и ресурсная ёмкость студии (reports.sql, отчёт 4)", "REPORT4"),
 ]
 ROLLBACK_KEYS = {"Q3"}       # изменяющие команды из списка запросов выполняются с откатом
 WRITES = [
@@ -101,6 +105,14 @@ def risk_report():
     return text[start:end].replace(":'today'::date", "DATE '2026-11-14'")
 
 
+def utilization_report():
+    text = (HERE.parent / "queries" / "reports.sql").read_text(encoding="utf-8")
+    marker = "-- Отчёт 4."
+    start = text.index("WITH params AS", text.index(marker))
+    end = text.index(";", text.index("ORDER BY main_role", start))
+    return text[start:end].replace(":'today'::date", "DATE '2026-11-14'")
+
+
 def explain(db, sql, write):
     stmt = f"EXPLAIN (ANALYZE, BUFFERS) {sql}"
     cmds = ["SET statement_timeout = '15min'"]
@@ -116,7 +128,11 @@ def explain(db, sql, write):
 def measure(db, items, prm, repeats, phase, write):
     res = {}
     for key, title, sql in items:
-        sql = (sql or risk_report()).format(**prm)
+        if sql is None:
+            sql = risk_report()
+        elif sql == "REPORT4":
+            sql = utilization_report()
+        sql = sql.format(**prm)
         times, last = [], None
         for attempt in range(repeats + 1):
             ms, blocks, plan = explain(db, sql, write or key in ROLLBACK_KEYS)
@@ -138,7 +154,8 @@ def main():
     names = re.findall(r"CREATE INDEX IF NOT EXISTS (\w+)", MIGRATION.read_text(encoding="utf-8"))
     prm = params(db)
     sizes = psql(db, "SELECT count(*) FROM tasks", "SELECT count(*) FROM comments",
-                 "SELECT count(*) FROM task_status_history", "SELECT count(*) FROM worklogs").split("\n")
+                 "SELECT count(*) FROM task_status_history", "SELECT count(*) FROM worklogs",
+                 "SELECT count(*) FROM employee_rates", "SELECT count(*) FROM contract_milestones").split("\n")
 
     psql(db, *[f"DROP INDEX IF EXISTS {n}" for n in names], "ANALYZE")
     before = measure(db, QUERIES, prm, repeats, "before", False)
@@ -159,7 +176,8 @@ def main():
         return "\n".join(rows)
 
     md = [f"# Результаты исследования производительности\n",
-          f"Данные: задач {sizes[0]}, комментариев {sizes[1]}, записей истории {sizes[2]}, трудозатрат {sizes[3]}. "
+          f"Данные: задач {sizes[0]}, комментариев {sizes[1]}, записей истории {sizes[2]}, трудозатрат {sizes[3]}, "
+          f"ставок {sizes[4]}, этапов оплаты {sizes[5]}. "
           f"Медиана из {repeats} прогонов после прогрева (команды дольше {SLOW_MS // 1000} с — один прогон). "
           f"Индексы миграции 011: {', '.join(names)}; их размер {size}.\n",
           "## Запросы\n", table(QUERIES, before, after),

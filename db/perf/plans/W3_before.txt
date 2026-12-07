@@ -1,27 +1,27 @@
 UPDATE tasks SET sprint_id = NULL
         WHERE task_id IN (SELECT task_id FROM tasks WHERE sprint_id IS NOT NULL ORDER BY task_id LIMIT 10000)
 
-Update on tasks  (cost=692.45..6684.46 rows=0 width=0) (actual time=132.274..132.278 rows=0 loops=1)
-  Buffers: shared hit=205743 dirtied=176 written=176
-  ->  Hash Semi Join  (cost=692.45..6684.46 rows=10000 width=38) (actual time=10.125..29.140 rows=10000 loops=1)
+Update on tasks  (cost=692.40..6686.16 rows=0 width=0) (actual time=140.668..140.671 rows=0 loops=1)
+  Buffers: shared hit=207186 dirtied=174 written=213
+  ->  Hash Semi Join  (cost=692.40..6686.16 rows=10000 width=38) (actual time=10.628..29.044 rows=10000 loops=1)
         Hash Cond: (tasks.task_id = "ANY_subquery".task_id)
-        Buffers: shared hit=31293
-        ->  Seq Scan on tasks  (cost=0.00..5353.31 rows=200931 width=10) (actual time=0.003..10.123 rows=100045 loops=1)
-              Buffers: shared hit=3344
-        ->  Hash  (cost=567.45..567.45 rows=10000 width=32) (actual time=10.008..10.010 rows=10000 loops=1)
+        Buffers: shared hit=32488
+        ->  Seq Scan on tasks  (cost=0.00..5354.91 rows=200991 width=10) (actual time=0.003..10.282 rows=100045 loops=1)
+              Buffers: shared hit=3345
+        ->  Hash  (cost=567.40..567.40 rows=10000 width=32) (actual time=10.461..10.463 rows=10000 loops=1)
               Buckets: 16384  Batches: 1  Memory Usage: 753kB
-              Buffers: shared hit=27949
-              ->  Subquery Scan on "ANY_subquery"  (cost=0.42..567.45 rows=10000 width=32) (actual time=0.038..8.660 rows=10000 loops=1)
-                    Buffers: shared hit=27949
-                    ->  Limit  (cost=0.42..467.45 rows=10000 width=4) (actual time=0.014..7.628 rows=10000 loops=1)
-                          Buffers: shared hit=27949
-                          ->  Index Scan using tasks_pkey on tasks tasks_1  (cost=0.42..8097.39 rows=173370 width=4) (actual time=0.014..7.142 rows=10000 loops=1)
+              Buffers: shared hit=29143
+              ->  Subquery Scan on "ANY_subquery"  (cost=0.42..567.40 rows=10000 width=32) (actual time=0.032..9.156 rows=10000 loops=1)
+                    Buffers: shared hit=29143
+                    ->  Limit  (cost=0.42..467.40 rows=10000 width=4) (actual time=0.016..8.109 rows=10000 loops=1)
+                          Buffers: shared hit=29143
+                          ->  Index Scan using tasks_pkey on tasks tasks_1  (cost=0.42..8123.29 rows=173944 width=4) (actual time=0.016..7.637 rows=10000 loops=1)
                                 Filter: (sprint_id IS NOT NULL)
                                 Rows Removed by Filter: 1654
-                                Buffers: shared hit=27949
+                                Buffers: shared hit=29143
 Planning:
-  Buffers: shared hit=328 dirtied=1
-Planning Time: 1.598 ms
-Trigger trg_tasks_audit: time=460.350 calls=10000
-Trigger trg_tasks_sprint_capacity: time=6.942 calls=10000
-Execution Time: 593.669 ms
+  Buffers: shared hit=328
+Planning Time: 2.018 ms
+Trigger trg_tasks_audit: time=436.134 calls=10000
+Trigger trg_tasks_sprint_capacity: time=6.935 calls=10000
+Execution Time: 577.896 ms

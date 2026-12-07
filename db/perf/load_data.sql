@@ -17,10 +17,12 @@ SELECT :n_tasks / 50 AS n_users, :n_tasks / 500 AS n_customers, :n_tasks / 100 A
 
 BEGIN;
 -- начальное наполнение: аудит и история не нужны, история формируется ниже
-ALTER TABLE tasks     DISABLE TRIGGER USER;
-ALTER TABLE projects  DISABLE TRIGGER USER;
-ALTER TABLE contracts DISABLE TRIGGER USER;
-ALTER TABLE worklogs  DISABLE TRIGGER USER;
+ALTER TABLE tasks               DISABLE TRIGGER USER;
+ALTER TABLE projects            DISABLE TRIGGER USER;
+ALTER TABLE contracts           DISABLE TRIGGER USER;
+ALTER TABLE worklogs            DISABLE TRIGGER USER;
+ALTER TABLE employee_rates      DISABLE TRIGGER USER;
+ALTER TABLE contract_milestones DISABLE TRIGGER USER;
 
 INSERT INTO users (full_name, email, created_at)
 SELECT 'Сотрудник ' || i, 'load' || i || '@load.example', DATE '2025-01-01' + i % 500
@@ -71,12 +73,38 @@ SELECT p.project_id, p.customer_id, 'НГ-' || lp.i, lp.start_date - 14, 3000000
 FROM lp JOIN projects p ON p.project_id = lp.project_id
 WHERE p.customer_id IS NOT NULL;
 
--- Участники: 6 подряд идущих сотрудников; 0 — руководитель (владелец), 1–3 — разработчики,
--- 4 — тестировщик, 5 — аналитик.
-INSERT INTO project_members (project_id, user_id, role, joined_at)
+-- Ставки себестоимости (два последовательных периода на каждого нагрузочного сотрудника).
+INSERT INTO employee_rates (user_id, hourly_cost, valid_from, valid_to)
+SELECT lu.user_id, 1800 + (lu.k % 5) * 200, DATE '2025-01-01', DATE '2026-05-31'
+FROM lu
+UNION ALL
+SELECT lu.user_id, 2000 + (lu.k % 5) * 200, DATE '2026-06-01', NULL
+FROM lu;
+
+-- Этапы оплаты: 3 этапа по 1 000 000 ₽ на каждый нагрузочный договор.
+INSERT INTO contract_milestones (project_id, title, amount, due_date, status, invoiced_at, paid_at)
+SELECT lp.project_id,
+       'Этап ' || m.n,
+       1000000,
+       lp.start_date + m.n * 35,
+       st.status,
+       CASE WHEN st.status IN ('invoiced', 'paid') THEN (lp.start_date + m.n * 35 - 2)::timestamp END,
+       CASE WHEN st.status = 'paid'                THEN (lp.start_date + m.n * 35)::timestamp END
+FROM lp
+JOIN contracts c ON c.project_id = lp.project_id
+CROSS JOIN generate_series(1, 3) AS m(n)
+CROSS JOIN LATERAL (SELECT CASE
+        WHEN lp.status = 'completed' OR m.n = 1 AND lp.status IN ('active', 'cancelled') THEN 'paid'
+        WHEN lp.status = 'active' AND m.n = 2 THEN 'invoiced'
+        ELSE 'planned' END AS status) st;
+
+-- Участники: 6 подряд идущих сотрудников; allocation_pct = 25 % (каждый сотрудник
+-- попадает максимум в 3 проекта → суммарная активная аллокация ≤ 75 % ≤ 100 %).
+INSERT INTO project_members (project_id, user_id, role, joined_at, allocation_pct)
 SELECT lp.project_id, lu.user_id,
        (ARRAY['manager', 'developer', 'developer', 'developer', 'tester', 'analyst'])[m.k + 1],
-       lp.start_date - 7
+       lp.start_date - 7,
+       25
 FROM lp
 CROSS JOIN generate_series(0, 5) AS m(k)
 JOIN lu ON lu.k = ((lp.i - 1) * 6 + m.k) % :n_users + 1;
@@ -162,10 +190,12 @@ CROSS JOIN LATERAL (
 ) w
 WHERE t.status <> 'todo' AND t.assignee_id IS NOT NULL AND w.work_date <= DATE '2026-11-14';
 
-ALTER TABLE tasks     ENABLE TRIGGER USER;
-ALTER TABLE projects  ENABLE TRIGGER USER;
-ALTER TABLE contracts ENABLE TRIGGER USER;
-ALTER TABLE worklogs  ENABLE TRIGGER USER;
+ALTER TABLE tasks               ENABLE TRIGGER USER;
+ALTER TABLE projects            ENABLE TRIGGER USER;
+ALTER TABLE contracts           ENABLE TRIGGER USER;
+ALTER TABLE worklogs            ENABLE TRIGGER USER;
+ALTER TABLE employee_rates      ENABLE TRIGGER USER;
+ALTER TABLE contract_milestones ENABLE TRIGGER USER;
 COMMIT;
 
 REFRESH MATERIALIZED VIEW mv_project_stats;

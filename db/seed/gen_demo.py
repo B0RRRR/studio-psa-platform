@@ -459,6 +459,99 @@ for t in tasks:
             worklogs[(t["id"], t["assignee"], d)] = worklogs.get((t["id"], t["assignee"], d), 0) + h
             left -= h
 
+# ------------------------------------------------------------------ PSA: аллокации, ставки и этапы оплаты
+# Отдельный генератор R_PSA (зерно 2028) не меняет ни один ранее сгенерированный объект.
+R_PSA = random.Random(2028)
+
+proj_status_by_id = {p[0]: p[3] for p in PROJECTS}
+proj_dates_by_id = {p[0]: (p[4], p[5]) for p in PROJECTS}
+
+# 1. Аллокация участников: сумма allocation_pct по активным проектам у каждого сотрудника ≤ 100 %.
+active_projects_per_user = {}
+for (pid, uid, role, joined) in members:
+    if proj_status_by_id[pid] == "active":
+        active_projects_per_user[uid] = active_projects_per_user.get(uid, 0) + 1
+
+members_with_alloc = []
+for (pid, uid, role, joined) in members:
+    if proj_status_by_id[pid] == "active":
+        cnt = active_projects_per_user[uid]
+        if role == "manager" and cnt <= 3:
+            alloc = 30
+        elif cnt == 1:
+            alloc = 80
+        else:
+            alloc = max(5, (100 // cnt // 5) * 5)
+    else:
+        alloc = 30 if role == "manager" else 50
+    members_with_alloc.append((pid, uid, role, joined, alloc))
+
+# 2. Исторические часовые ставки себестоимости сотрудников (₽/ч).
+#    Базовые ставки подобраны реалистично ниже клиентских (2500–3200 ₽/ч),
+#    чтобы в демо-наборе естественно встречались прибыльные, пограничные и убыточные договоры.
+ROLE_COST_RANGE = {
+    "manager":   (2700, 3100),
+    "developer": (2300, 2800),
+    "analyst":   (2200, 2600),
+    "tester":    (1800, 2100),
+}
+employee_rates = []
+for (uid, full_name, email, created_at, role) in users:
+    lo, hi = ROLE_COST_RANGE[role]
+    base_cost = R_PSA.randrange(lo, hi + 1, 100)
+    if R_PSA.random() < 0.45:
+        # Пересмотр ставки с 1 мая 2026
+        employee_rates.append((uid, base_cost, date(2025, 1, 1), date(2026, 4, 30)))
+        employee_rates.append((uid, base_cost + R_PSA.choice([150, 200, 250]), date(2026, 5, 1), None))
+    else:
+        employee_rates.append((uid, base_cost, date(2025, 1, 1), None))
+
+# 3. Этапы оплаты / акты по всем демонстрационным договорам.
+milestones = []
+for (pid, cust, number, signed, amount, hours) in contracts:
+    st = proj_status_by_id[pid]
+    p_start, p_end = proj_dates_by_id[pid]
+    end_ref = p_end or (p_start + timedelta(days=150))
+    span = max(30, (end_ref - p_start).days)
+
+    if st == "completed":
+        parts = [("Аванс", 0.30), ("Промежуточный этап", 0.40), ("Финальная сдача", 0.30)]
+        acc = 0
+        for idx, (label, frac) in enumerate(parts):
+            amt = round(amount * frac, -3) if idx < len(parts) - 1 else amount - acc
+            acc += amt
+            due = p_start + timedelta(days=int(span * (idx + 1) / len(parts)))
+            inv = datetime.combine(due - timedelta(days=2), time(15, 0))
+            paid = datetime.combine(due + timedelta(days=2), time(12, 0))
+            milestones.append((pid, f"{label} ({number})", amt, due, "paid", inv, paid))
+    elif st == "active":
+        parts = [("Этап 1: Аванс и старт", 0.30), ("Этап 2: Основная разработка", 0.40), ("Этап 3: Релиз и приёмка", 0.30)]
+        acc = 0
+        for idx, (label, frac) in enumerate(parts):
+            amt = round(amount * frac, -3) if idx < len(parts) - 1 else amount - acc
+            acc += amt
+            due = p_start + timedelta(days=int(span * (idx + 1) / len(parts)))
+            if idx == 0:
+                inv = datetime.combine(min(due, TODAY - timedelta(days=10)), time(14, 0))
+                paid = inv + timedelta(days=3)
+                milestones.append((pid, label, amt, due, "paid", inv, paid))
+            elif idx == 1:
+                inv = datetime.combine(min(due, TODAY - timedelta(days=3)), time(16, 0))
+                milestones.append((pid, label, amt, due, "invoiced", inv, None))
+            else:
+                milestones.append((pid, label, amt, due, "planned", None, None))
+    elif st == "cancelled":
+        amt = round(amount * 0.35, -3)
+        due = p_start + timedelta(days=30)
+        inv = datetime.combine(due, time(15, 0))
+        paid = inv + timedelta(days=4)
+        milestones.append((pid, "Фактически выполненные работы до отмены", amt, due, "paid", inv, paid))
+    else:  # planned
+        amt1 = round(amount * 0.40, -3)
+        amt2 = amount - amt1
+        milestones.append((pid, "Этап 1: Аванс и проектирование", amt1, p_start + timedelta(days=30), "planned", None, None))
+        milestones.append((pid, "Этап 2: Разработка и сдача", amt2, p_start + timedelta(days=120), "planned", None, None))
+
 # ------------------------------------------------------------------ вывод SQL
 def lit(v):
     if v is None:
@@ -488,16 +581,17 @@ def insert(table, cols, rows, chunk=200):
 out.append("""-- Демонстрационный набор данных. Сгенерирован db/seed/gen_demo.py (зерно 2026),
 -- не редактировать вручную. Загружается после всех миграций (db/init.sh).
 --
--- Пользовательские триггеры задач, проектов, договоров и трудозатрат на время загрузки
--- отключены: это начальное наполнение, а не изменения пользователей, — аудит не нужен,
--- а историю статусов и трудозатраты генератор формирует сам с исторически достоверными
--- датами (часы по уже завершённым задачам вносятся задним числом).
--- Ограничения целостности (PK, FK, UNIQUE, CHECK, EXCLUDE) при этом проверяются.
+-- Пользовательские триггеры задач, проектов, договоров, трудозатрат, ставок и этапов на время
+-- загрузки отключены: это начальное наполнение, а не изменения пользователей, — аудит не нужен,
+-- а историю статусов, трудозатраты и даты актов генератор формирует сам с исторически достоверными
+-- датами. Ограничения целостности (PK, FK, UNIQUE, CHECK, EXCLUDE) и триггер аллокации при этом проверяются.
 BEGIN;
-ALTER TABLE tasks DISABLE TRIGGER USER;
-ALTER TABLE projects DISABLE TRIGGER USER;
-ALTER TABLE contracts DISABLE TRIGGER USER;
-ALTER TABLE worklogs DISABLE TRIGGER USER;""")
+ALTER TABLE tasks               DISABLE TRIGGER USER;
+ALTER TABLE projects            DISABLE TRIGGER USER;
+ALTER TABLE contracts           DISABLE TRIGGER USER;
+ALTER TABLE worklogs            DISABLE TRIGGER USER;
+ALTER TABLE employee_rates      DISABLE TRIGGER USER;
+ALTER TABLE contract_milestones DISABLE TRIGGER USER;""")
 
 insert("users", ["user_id", "full_name", "email", "created_at"], [u[:4] for u in users])
 insert("customers", ["customer_id", "name", "contact_name", "email"], customers)
@@ -505,8 +599,11 @@ insert("projects", ["project_id", "name", "code", "status", "start_date", "end_d
                     "description"],
        [(p[0], p[1], p[2], p[3], p[4], p[5], p[6], next(m[1] for m in members if m[0] == p[0] and m[2] == "manager"),
          None) for p in PROJECTS])
-insert("project_members", ["project_id", "user_id", "role", "joined_at"], members)
+insert("project_members", ["project_id", "user_id", "role", "joined_at", "allocation_pct"], members_with_alloc)
 insert("contracts", ["project_id", "customer_id", "number", "signed_on", "amount", "budget_hours"], contracts)
+insert("contract_milestones", ["project_id", "title", "amount", "due_date", "status", "invoiced_at", "paid_at"],
+       milestones)
+insert("employee_rates", ["user_id", "hourly_cost", "valid_from", "valid_to"], employee_rates)
 insert("sprints", ["sprint_id", "project_id", "number", "goal", "start_date", "end_date", "capacity_hours", "status"],
        sprints)
 insert("tasks", ["task_id", "project_id", "assignee_id", "title", "status", "priority", "created_at", "due_date",
@@ -520,10 +617,12 @@ insert("worklogs", ["task_id", "user_id", "work_date", "hours"],
        [(k[0], k[1], k[2], float(v)) for k, v in sorted(worklogs.items())])
 
 out.append("""
-ALTER TABLE tasks ENABLE TRIGGER USER;
-ALTER TABLE projects ENABLE TRIGGER USER;
-ALTER TABLE contracts ENABLE TRIGGER USER;
-ALTER TABLE worklogs ENABLE TRIGGER USER;
+ALTER TABLE tasks               ENABLE TRIGGER USER;
+ALTER TABLE projects            ENABLE TRIGGER USER;
+ALTER TABLE contracts           ENABLE TRIGGER USER;
+ALTER TABLE worklogs            ENABLE TRIGGER USER;
+ALTER TABLE employee_rates      ENABLE TRIGGER USER;
+ALTER TABLE contract_milestones ENABLE TRIGGER USER;
 
 SELECT setval('users_user_id_seq', (SELECT max(user_id) FROM users));
 SELECT setval('customers_customer_id_seq', (SELECT max(customer_id) FROM customers));
@@ -531,6 +630,8 @@ SELECT setval('projects_project_id_seq', (SELECT max(project_id) FROM projects))
 SELECT setval('sprints_sprint_id_seq', (SELECT max(sprint_id) FROM sprints));
 SELECT setval('tasks_task_id_seq', (SELECT max(task_id) FROM tasks));
 SELECT setval('comments_comment_id_seq', (SELECT max(comment_id) FROM comments));
+SELECT setval('employee_rates_rate_id_seq', (SELECT max(rate_id) FROM employee_rates));
+SELECT setval('contract_milestones_milestone_id_seq', (SELECT max(milestone_id) FROM contract_milestones));
 COMMIT;
 
 REFRESH MATERIALIZED VIEW mv_project_stats;
@@ -538,6 +639,7 @@ REFRESH MATERIALIZED VIEW mv_project_stats;
 
 path = Path(__file__).with_name("demo.sql")
 path.write_text("\n".join(out), encoding="utf-8")
-print(f"{path}: users {len(users)}, customers {len(customers)}, projects {len(PROJECTS)}, members {len(members)}, "
-      f"contracts {len(contracts)}, sprints {len(sprints)}, tasks {len(tasks)}, history {len(history)}, "
+print(f"{path}: users {len(users)}, customers {len(customers)}, projects {len(PROJECTS)}, members {len(members_with_alloc)}, "
+      f"contracts {len(contracts)}, milestones {len(milestones)}, rates {len(employee_rates)}, "
+      f"sprints {len(sprints)}, tasks {len(tasks)}, history {len(history)}, "
       f"comments {len(comments)}, marks_tasks {len(marks_tasks)}, worklogs {len(worklogs)}")

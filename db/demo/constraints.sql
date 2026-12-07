@@ -1,6 +1,6 @@
 -- Проверка бизнес-ограничений: каждая команда должна завершиться ошибкой.
 -- Запуск на копии базы: psql -d pm_demo -f db/demo/constraints.sql
--- Ожидается 17 ошибок; данные не меняются.
+-- Ожидается 25 ошибок; данные не меняются.
 \set ON_ERROR_STOP off
 \set VERBOSITY terse
 \echo '1. Пользователь с некорректным адресом почты (CHECK)'
@@ -38,3 +38,19 @@ DELETE FROM customers WHERE name = 'АО «Вектор»';
 INSERT INTO comments (task_id, author_id, body) VALUES (3, 3, '   ');
 \echo '17. Удаление метки, назначенной задачам (FK RESTRICT)'
 DELETE FROM marks WHERE name = 'bug';
+\echo '18. Часовая ставка себестоимости <= 0 (CHECK)'
+INSERT INTO employee_rates (user_id, hourly_cost, valid_from) VALUES (6, 0, '2026-12-01');
+\echo '19. Пересечение периодов ставок одного сотрудника (EXCLUDE, 23P01)'
+INSERT INTO employee_rates (user_id, hourly_cost, valid_from, valid_to) VALUES (3, 2100, '2026-06-15', '2026-07-15');
+\echo '20. Сумма этапов оплаты превышает сумму договора (триггер, PM008)'
+INSERT INTO contract_milestones (project_id, title, amount, due_date) VALUES (1, 'Сверх договора', 1000, '2026-12-31');
+\echo '21. Уменьшение суммы договора ниже суммы этапов (триггер, PM008)'
+UPDATE contracts SET amount = 400000 WHERE project_id = 2;
+\echo '22. Перескок статуса этапа planned → paid (триггер, PM009)'
+UPDATE contract_milestones SET status = 'paid' WHERE milestone_id = 7;
+\echo '23. Откат оплаченного этапа paid → invoiced (триггер, PM009)'
+UPDATE contract_milestones SET status = 'invoiced' WHERE milestone_id = 1;
+\echo '24. Аллокация сотрудника по активным проектам > 100 % (триггер, PM010)'
+UPDATE project_members SET allocation_pct = 60 WHERE project_id = 1 AND user_id = 3;
+\echo '25. Активация проекта при суммарной аллокации участника > 100 % (триггер, PM010)'
+UPDATE projects SET status = 'active' WHERE code = 'ROOM';

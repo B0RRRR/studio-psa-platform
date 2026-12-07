@@ -259,3 +259,220 @@ SELECT customer,
        END                                                          AS verdict
 FROM forecast
 ORDER BY CASE WHEN status IN ('completed', 'cancelled') THEN 1 ELSE 0 END, forecast_end NULLS LAST;
+
+
+-- =====================================================================
+-- Отчёт 3. P&L и маржинальность договоров
+--
+-- Вопрос руководства: «Какие коммерческие договоры приносят прибыль, какие на грани
+-- рентабельности или убыточны, сколько уже выставлено и оплачено по этапам?»
+--   worklogs, employee_rates → wl_priced   — стоимость каждого списания по ставке на work_date
+--   tasks, wl_priced         → spent       — фактические часы и себестоимость по проекту
+--   tasks, spent             → remaining   — прогноз часов по незавершённым задачам
+--   contract_milestones      → milestones  — суммы выставленных и оплаченных этапов
+--   contracts, ...           → calc        — прогноз итоговой себестоимости и маржи
+--   calc                     → итог        — валовая прибыль, маржа %, эффективная ставка, вердикт
+-- =====================================================================
+WITH params AS (
+    SELECT :'today'::date AS report_date
+), wl_priced AS (
+    SELECT t.project_id,
+           w.task_id,
+           w.hours,
+           w.hours * COALESCE(er.hourly_cost, 0) AS cost
+    FROM worklogs w
+    JOIN tasks t ON t.task_id = w.task_id
+    CROSS JOIN params pr
+    LEFT JOIN employee_rates er
+           ON er.user_id = w.user_id
+          AND w.work_date >= er.valid_from
+          AND (er.valid_to IS NULL OR w.work_date <= er.valid_to)
+    WHERE w.work_date <= pr.report_date
+), task_fact AS (
+    SELECT task_id,
+           sum(hours) AS hours,
+           sum(cost)  AS cost
+    FROM wl_priced
+    GROUP BY task_id
+), spent AS (
+    SELECT t.project_id,
+           COALESCE(sum(tf.hours), 0)                                          AS fact_hours,
+           COALESCE(sum(tf.cost), 0)                                           AS fact_cost,
+           COALESCE(sum(tf.hours) FILTER (WHERE t.status = 'done'), 0)         AS fact_done,
+           COALESCE(sum(t.estimate_hours) FILTER (WHERE t.status = 'done'), 0) AS done_est
+    FROM tasks t
+    LEFT JOIN task_fact tf ON tf.task_id = t.task_id
+    GROUP BY t.project_id
+), remaining AS (
+    SELECT t.project_id,
+           sum(GREATEST(
+               COALESCE(tf.hours, 0),
+               COALESCE(sp.fact_done / NULLIF(sp.done_est, 0), 1) * COALESCE(t.estimate_hours, 0)
+           )) AS hours
+    FROM tasks t
+    JOIN spent sp ON sp.project_id = t.project_id
+    LEFT JOIN task_fact tf ON tf.task_id = t.task_id
+    WHERE t.status <> 'done'
+    GROUP BY t.project_id
+), team_rate AS (
+    SELECT pm.project_id,
+           avg(er.hourly_cost) AS avg_hourly_cost
+    FROM project_members pm
+    CROSS JOIN params pr
+    JOIN employee_rates er
+      ON er.user_id = pm.user_id
+     AND er.valid_from <= pr.report_date
+     AND (er.valid_to IS NULL OR pr.report_date <= er.valid_to)
+    GROUP BY pm.project_id
+), milestones AS (
+    SELECT project_id,
+           COALESCE(sum(amount), 0)                                               AS milestones_total,
+           COALESCE(sum(amount) FILTER (WHERE status IN ('invoiced', 'paid')), 0) AS invoiced_amount,
+           COALESCE(sum(amount) FILTER (WHERE status = 'paid'), 0)                AS paid_amount
+    FROM contract_milestones
+    GROUP BY project_id
+), base AS (
+    SELECT cu.name                                                                      AS customer,
+           p.code,
+           c.number                                                                     AS contract_number,
+           p.status,
+           c.amount                                                                     AS contract_amount,
+           COALESCE(ms.invoiced_amount, 0)                                              AS invoiced_amount,
+           COALESCE(ms.paid_amount, 0)                                                  AS paid_amount,
+           COALESCE(sp.fact_hours, 0)                                                   AS fact_hours,
+           round(COALESCE(sp.fact_cost, 0), 2)                                          AS fact_cost,
+           CASE
+               WHEN p.status IN ('completed', 'cancelled') THEN COALESCE(sp.fact_hours, 0)
+               ELSE COALESCE(sp.fact_done, 0) + COALESCE(rm.hours, 0)
+           END                                                                          AS forecast_hours,
+           COALESCE(sp.fact_cost / NULLIF(sp.fact_hours, 0), tr.avg_hourly_cost, 0)     AS cost_rate
+    FROM contracts c
+    JOIN projects p         ON p.project_id = c.project_id
+    JOIN customers cu       ON cu.customer_id = c.customer_id
+    LEFT JOIN spent sp      ON sp.project_id = c.project_id
+    LEFT JOIN remaining rm  ON rm.project_id = c.project_id
+    LEFT JOIN team_rate tr  ON tr.project_id = c.project_id
+    LEFT JOIN milestones ms ON ms.project_id = c.project_id
+), calc AS (
+    SELECT b.*,
+           CASE
+               WHEN b.status IN ('completed', 'cancelled') THEN b.fact_cost
+               ELSE round(b.fact_cost + GREATEST(b.forecast_hours - b.fact_hours, 0) * b.cost_rate, 2)
+           END AS forecast_cost
+    FROM base b
+)
+SELECT customer,
+       code,
+       contract_number,
+       status,
+       contract_amount,
+       invoiced_amount,
+       paid_amount,
+       round(fact_hours, 1)                                                             AS fact_hours,
+       fact_cost,
+       round(forecast_hours, 1)                                                         AS forecast_hours,
+       forecast_cost,
+       round(contract_amount - forecast_cost, 2)                                        AS gross_profit,
+       round(100.0 * (contract_amount - forecast_cost) / NULLIF(contract_amount, 0), 1) AS margin_pct,
+       round(contract_amount / NULLIF(forecast_hours, 0), 0)                            AS effective_rate,
+       CASE
+           WHEN fact_hours = 0 AND forecast_hours = 0                                       THEN 'нет списаний'
+           WHEN 100.0 * (contract_amount - forecast_cost) / NULLIF(contract_amount, 0) < 0  THEN 'убыточный'
+           WHEN 100.0 * (contract_amount - forecast_cost) / NULLIF(contract_amount, 0) < 20 THEN 'на грани'
+           ELSE 'прибыльный'
+       END                                                                              AS verdict
+FROM calc
+ORDER BY CASE
+             WHEN fact_hours = 0 AND forecast_hours = 0 THEN 4
+             WHEN 100.0 * (contract_amount - forecast_cost) / NULLIF(contract_amount, 0) < 0  THEN 1
+             WHEN 100.0 * (contract_amount - forecast_cost) / NULLIF(contract_amount, 0) < 20 THEN 2
+             ELSE 3
+         END,
+         margin_pct ASC NULLS LAST,
+         code;
+
+
+-- =====================================================================
+-- Отчёт 4. Утилизация и ресурсная ёмкость студии (Billable Utilization)
+--
+-- Вопрос руководства: «Какая доля трудозатрат сотрудников приходится на коммерческие
+-- проекты против внутренних (R&D), какова текущая аллокация и свободная ёмкость?»
+--   project_members          → main_role     — основная роль сотрудника
+--   project_members, projects → active_alloc — текущая суммарная аллокация по активным проектам
+--   worklogs, tasks, projects → wl_stats     — коммерческие (billable) vs внутренние (R&D) часы и стоимость
+--   users + агрегаты         → combined      — сводка по активным сотрудникам студии
+--   combined                 → итог          — процент billable, доля в коммерческих часах (SUM OVER),
+--                                              ранг в роли и по студии (RANK OVER)
+-- =====================================================================
+WITH params AS (
+    SELECT :'today'::date AS report_date
+), role_counts AS (
+    SELECT user_id,
+           role,
+           count(*) AS cnt,
+           ROW_NUMBER() OVER (
+               PARTITION BY user_id
+               ORDER BY count(*) DESC,
+                        array_position(ARRAY['manager', 'developer', 'analyst', 'tester'], role::text)
+           ) AS rn
+    FROM project_members
+    GROUP BY user_id, role
+), main_role AS (
+    SELECT user_id, role AS main_role
+    FROM role_counts
+    WHERE rn = 1
+), active_alloc AS (
+    SELECT pm.user_id,
+           sum(pm.allocation_pct) AS active_allocation_pct
+    FROM project_members pm
+    JOIN projects p ON p.project_id = pm.project_id
+    WHERE p.status = 'active'
+    GROUP BY pm.user_id
+), wl_stats AS (
+    SELECT w.user_id,
+           COALESCE(sum(w.hours) FILTER (WHERE p.customer_id IS NOT NULL), 0) AS billable_hours,
+           COALESCE(sum(w.hours) FILTER (WHERE p.customer_id IS NULL), 0)     AS internal_hours,
+           COALESCE(sum(w.hours), 0)                                          AS total_hours,
+           round(COALESCE(sum(w.hours * COALESCE(er.hourly_cost, 0)), 0), 2)  AS total_cost
+    FROM worklogs w
+    JOIN tasks t    ON t.task_id = w.task_id
+    JOIN projects p ON p.project_id = t.project_id
+    CROSS JOIN params pr
+    LEFT JOIN employee_rates er
+           ON er.user_id = w.user_id
+          AND w.work_date >= er.valid_from
+          AND (er.valid_to IS NULL OR w.work_date <= er.valid_to)
+    WHERE w.work_date <= pr.report_date
+    GROUP BY w.user_id
+), combined AS (
+    SELECT u.user_id,
+           u.full_name,
+           COALESCE(mr.main_role, 'unassigned')         AS main_role,
+           COALESCE(aa.active_allocation_pct, 0)        AS active_allocation_pct,
+           100 - COALESCE(aa.active_allocation_pct, 0)  AS free_capacity_pct,
+           COALESCE(ws.billable_hours, 0)               AS billable_hours,
+           COALESCE(ws.internal_hours, 0)               AS internal_hours,
+           COALESCE(ws.total_hours, 0)                  AS total_hours,
+           COALESCE(ws.total_cost, 0)                   AS total_cost
+    FROM users u
+    LEFT JOIN main_role mr    ON mr.user_id = u.user_id
+    LEFT JOIN active_alloc aa ON aa.user_id = u.user_id
+    LEFT JOIN wl_stats ws     ON ws.user_id = u.user_id
+    WHERE COALESCE(aa.active_allocation_pct, 0) > 0
+       OR COALESCE(ws.total_hours, 0) > 0
+)
+SELECT user_id,
+       full_name,
+       main_role,
+       active_allocation_pct,
+       free_capacity_pct,
+       billable_hours,
+       internal_hours,
+       total_hours,
+       round(100.0 * billable_hours / NULLIF(total_hours, 0), 1)                           AS billable_pct,
+       total_cost,
+       round(100.0 * billable_hours / NULLIF(sum(billable_hours) OVER (), 0), 1)           AS billable_share_pct,
+       RANK() OVER (PARTITION BY main_role ORDER BY billable_hours DESC, total_hours DESC) AS role_billable_rank,
+       RANK() OVER (ORDER BY billable_hours DESC, total_hours DESC)                        AS studio_rank
+FROM combined
+ORDER BY main_role, role_billable_rank, full_name;

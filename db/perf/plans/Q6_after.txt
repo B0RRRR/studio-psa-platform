@@ -127,104 +127,104 @@ ORDER BY CASE risk WHEN 'высокий' THEN 1 WHEN 'средний' THEN 2
                    WHEN 'низкий'  THEN 3 ELSE 4 END,
          days_left NULLS LAST
 
-Sort  (cost=12274.30..12276.06 rows=706 width=298) (actual time=81.576..81.602 rows=706 loops=1)
+Sort  (cost=12278.30..12280.06 rows=706 width=298) (actual time=88.144..88.177 rows=706 loops=1)
   Sort Key: (CASE CASE WHEN (s.tasks IS NULL) THEN 'нет задач'::text WHEN ((s.overdue >= 2) OR (((s.remaining_hours / (NULLIF((count(*)), 0))::numeric) / NULLIF((((p.end_date - pr.report_date))::numeric / 7.0), '0'::numeric)) > '20'::numeric)) THEN 'высокий'::text WHEN ((s.overdue = 1) OR (s.unassigned > 0) OR (s.not_estimated > 0)) THEN 'средний'::text ELSE 'низкий'::text END WHEN 'высокий'::text THEN 1 WHEN 'средний'::text THEN 2 WHEN 'низкий'::text THEN 3 ELSE 4 END), ((p.end_date - pr.report_date))
   Sort Method: quicksort  Memory: 188kB
-  Buffers: shared hit=3624, temp read=238 written=238
+  Buffers: shared hit=3628, temp read=238 written=238
   CTE params
-    ->  Result  (cost=0.00..0.01 rows=1 width=4) (actual time=0.000..0.001 rows=1 loops=1)
+    ->  Result  (cost=0.00..0.01 rows=1 width=4) (actual time=0.001..0.002 rows=1 loops=1)
   CTE task_facts
-    ->  Nested Loop  (cost=36.43..6732.57 rows=70071 width=45) (actual time=0.184..34.101 rows=70036 loops=1)
-          Buffers: shared hit=3520
-          ->  CTE Scan on params pr_1  (cost=0.00..0.02 rows=1 width=4) (actual time=0.000..0.002 rows=1 loops=1)
-          ->  Hash Join  (cost=36.43..4805.59 rows=70071 width=30) (actual time=0.183..23.837 rows=70036 loops=1)
+    ->  Nested Loop  (cost=36.43..6733.57 rows=70071 width=45) (actual time=0.182..36.199 rows=70036 loops=1)
+          Buffers: shared hit=3521
+          ->  CTE Scan on params pr_1  (cost=0.00..0.02 rows=1 width=4) (actual time=0.000..0.003 rows=1 loops=1)
+          ->  Hash Join  (cost=36.43..4806.59 rows=70071 width=30) (actual time=0.179..25.644 rows=70036 loops=1)
                 Hash Cond: (t.project_id = p_1.project_id)
-                Buffers: shared hit=3520
-                ->  Seq Scan on tasks t  (cost=0.00..4505.45 rows=100045 width=30) (actual time=0.003..9.683 rows=100045 loops=1)
-                      Buffers: shared hit=3505
-                ->  Hash  (cost=27.60..27.60 rows=706 width=4) (actual time=0.164..0.165 rows=706 loops=1)
+                Buffers: shared hit=3521
+                ->  Seq Scan on tasks t  (cost=0.00..4506.45 rows=100045 width=30) (actual time=0.003..11.142 rows=100045 loops=1)
+                      Buffers: shared hit=3506
+                ->  Hash  (cost=27.60..27.60 rows=706 width=4) (actual time=0.159..0.160 rows=706 loops=1)
                       Buckets: 1024  Batches: 1  Memory Usage: 33kB
                       Buffers: shared hit=15
-                      ->  Seq Scan on projects p_1  (cost=0.00..27.60 rows=706 width=4) (actual time=0.003..0.095 rows=706 loops=1)
+                      ->  Seq Scan on projects p_1  (cost=0.00..27.60 rows=706 width=4) (actual time=0.003..0.097 rows=706 loops=1)
                             Filter: ((status)::text = ANY ('{planned,active}'::text[]))
                             Rows Removed by Filter: 302
                             Buffers: shared hit=15
-  ->  Nested Loop  (cost=5386.26..5508.31 rows=706 width=298) (actual time=79.296..81.197 rows=706 loops=1)
-        Buffers: shared hit=3621, temp read=238 written=238
-        ->  CTE Scan on params pr  (cost=0.00..0.02 rows=1 width=4) (actual time=0.002..0.002 rows=1 loops=1)
-        ->  Hash Left Join  (cost=5386.26..5416.51 rows=706 width=281) (actual time=79.281..80.136 rows=706 loops=1)
+  ->  Nested Loop  (cost=5389.26..5511.31 rows=706 width=298) (actual time=85.761..87.739 rows=706 loops=1)
+        Buffers: shared hit=3625, temp read=238 written=238
+        ->  CTE Scan on params pr  (cost=0.00..0.02 rows=1 width=4) (actual time=0.002..0.003 rows=1 loops=1)
+        ->  Hash Left Join  (cost=5389.26..5419.51 rows=706 width=281) (actual time=85.743..86.679 rows=706 loops=1)
               Hash Cond: (b.assignee_id = bu.user_id)
-              Buffers: shared hit=3621, temp read=238 written=238
-              ->  Hash Join  (cost=5318.95..5347.34 rows=706 width=262) (actual time=78.935..79.661 rows=706 loops=1)
+              Buffers: shared hit=3625, temp read=238 written=238
+              ->  Hash Join  (cost=5321.95..5350.34 rows=706 width=262) (actual time=85.120..85.902 rows=706 loops=1)
                     Hash Cond: (p.owner_id = owner.user_id)
-                    Buffers: shared hit=3599, temp read=238 written=238
-                    ->  Hash Left Join  (cost=5251.63..5278.18 rows=706 width=243) (actual time=78.491..79.022 rows=706 loops=1)
+                    Buffers: shared hit=3603, temp read=238 written=238
+                    ->  Hash Left Join  (cost=5254.63..5281.18 rows=706 width=243) (actual time=84.717..85.322 rows=706 loops=1)
                           Hash Cond: (p.project_id = b.project_id)
-                          Buffers: shared hit=3577, temp read=238 written=238
-                          ->  Hash Left Join  (cost=3337.09..3361.77 rows=706 width=211) (actual time=68.233..68.646 rows=706 loops=1)
+                          Buffers: shared hit=3581, temp read=238 written=238
+                          ->  Hash Left Join  (cost=3340.09..3364.77 rows=706 width=211) (actual time=72.539..73.022 rows=706 loops=1)
                                 Hash Cond: (p.project_id = s.project_id)
-                                Buffers: shared hit=3574, temp written=237
-                                ->  Hash Right Join  (cost=175.89..198.71 rows=706 width=67) (actual time=1.204..1.483 rows=706 loops=1)
+                                Buffers: shared hit=3578, temp written=237
+                                ->  Hash Right Join  (cost=178.89..201.71 rows=706 width=67) (actual time=1.211..1.544 rows=706 loops=1)
                                       Hash Cond: (project_members.project_id = p.project_id)
-                                      Buffers: shared hit=54
-                                      ->  HashAggregate  (cost=139.47..149.55 rows=1008 width=12) (actual time=0.941..1.058 rows=1007 loops=1)
+                                      Buffers: shared hit=57
+                                      ->  HashAggregate  (cost=142.47..152.55 rows=1008 width=12) (actual time=0.941..1.084 rows=1007 loops=1)
                                             Group Key: project_members.project_id
                                             Batches: 1  Memory Usage: 129kB
-                                            Buffers: shared hit=39
-                                            ->  Seq Scan on project_members  (cost=0.00..114.36 rows=5021 width=4) (actual time=0.006..0.447 rows=5021 loops=1)
+                                            Buffers: shared hit=42
+                                            ->  Seq Scan on project_members  (cost=0.00..117.36 rows=5021 width=4) (actual time=0.007..0.431 rows=5021 loops=1)
                                                   Filter: ((role)::text <> 'manager'::text)
                                                   Rows Removed by Filter: 1008
-                                                  Buffers: shared hit=39
-                                      ->  Hash  (cost=27.60..27.60 rows=706 width=59) (actual time=0.244..0.244 rows=706 loops=1)
+                                                  Buffers: shared hit=42
+                                      ->  Hash  (cost=27.60..27.60 rows=706 width=59) (actual time=0.251..0.252 rows=706 loops=1)
                                             Buckets: 1024  Batches: 1  Memory Usage: 72kB
                                             Buffers: shared hit=15
-                                            ->  Seq Scan on projects p  (cost=0.00..27.60 rows=706 width=59) (actual time=0.004..0.138 rows=706 loops=1)
+                                            ->  Seq Scan on projects p  (cost=0.00..27.60 rows=706 width=59) (actual time=0.006..0.142 rows=706 loops=1)
                                                   Filter: ((status)::text = ANY ('{planned,active}'::text[]))
                                                   Rows Removed by Filter: 302
                                                   Buffers: shared hit=15
-                                ->  Hash  (cost=3158.69..3158.69 rows=200 width=148) (actual time=67.012..67.012 rows=705 loops=1)
+                                ->  Hash  (cost=3158.69..3158.69 rows=200 width=148) (actual time=71.305..71.307 rows=705 loops=1)
                                       Buckets: 1024  Batches: 1  Memory Usage: 77kB
-                                      Buffers: shared hit=3520, temp written=237
-                                      ->  Subquery Scan on s  (cost=3153.19..3158.69 rows=200 width=148) (actual time=66.562..66.868 rows=705 loops=1)
-                                            Buffers: shared hit=3520, temp written=237
-                                            ->  HashAggregate  (cost=3153.19..3156.69 rows=200 width=148) (actual time=66.561..66.819 rows=705 loops=1)
+                                      Buffers: shared hit=3521, temp written=237
+                                      ->  Subquery Scan on s  (cost=3153.19..3158.69 rows=200 width=148) (actual time=70.858..71.209 rows=705 loops=1)
+                                            Buffers: shared hit=3521, temp written=237
+                                            ->  HashAggregate  (cost=3153.19..3156.69 rows=200 width=148) (actual time=70.857..71.158 rows=705 loops=1)
                                                   Group Key: task_facts.project_id
                                                   Batches: 1  Memory Usage: 1081kB
-                                                  Buffers: shared hit=3520, temp written=237
-                                                  ->  CTE Scan on task_facts  (cost=0.00..1401.42 rows=70071 width=41) (actual time=0.185..52.149 rows=70036 loops=1)
-                                                        Buffers: shared hit=3520, temp written=237
-                          ->  Hash  (cost=1912.04..1912.04 rows=200 width=40) (actual time=10.241..10.242 rows=704 loops=1)
+                                                  Buffers: shared hit=3521, temp written=237
+                                                  ->  CTE Scan on task_facts  (cost=0.00..1401.42 rows=70071 width=41) (actual time=0.183..55.678 rows=70036 loops=1)
+                                                        Buffers: shared hit=3521, temp written=237
+                          ->  Hash  (cost=1912.04..1912.04 rows=200 width=40) (actual time=12.161..12.162 rows=704 loops=1)
                                 Buckets: 1024  Batches: 1  Memory Usage: 41kB
                                 Buffers: shared hit=3, temp read=238 written=1
-                                ->  Subquery Scan on b  (cost=1898.38..1912.04 rows=200 width=40) (actual time=9.835..10.170 rows=704 loops=1)
+                                ->  Subquery Scan on b  (cost=1898.38..1912.04 rows=200 width=40) (actual time=11.605..12.071 rows=704 loops=1)
                                       Buffers: shared hit=3, temp read=238 written=1
-                                      ->  Unique  (cost=1898.38..1910.04 rows=200 width=40) (actual time=9.834..10.124 rows=704 loops=1)
+                                      ->  Unique  (cost=1898.38..1910.04 rows=200 width=40) (actual time=11.604..12.008 rows=704 loops=1)
                                             Buffers: shared hit=3, temp read=238 written=1
-                                            ->  Sort  (cost=1898.38..1904.21 rows=2333 width=40) (actual time=9.834..9.943 rows=3511 loops=1)
+                                            ->  Sort  (cost=1898.38..1904.21 rows=2333 width=40) (actual time=11.603..11.764 rows=3511 loops=1)
                                                   Sort Key: task_facts_1.project_id, (sum(task_facts_1.hours)) DESC
                                                   Sort Method: quicksort  Memory: 234kB
                                                   Buffers: shared hit=3, temp read=238 written=1
-                                                  ->  HashAggregate  (cost=1662.87..1767.87 rows=2333 width=40) (actual time=8.393..9.047 rows=3511 loops=1)
+                                                  ->  HashAggregate  (cost=1662.87..1767.87 rows=2333 width=40) (actual time=10.077..10.751 rows=3511 loops=1)
                                                         Group Key: task_facts_1.project_id, task_facts_1.assignee_id
                                                         Filter: (sum(task_facts_1.hours) > '0'::numeric)
                                                         Batches: 1  Memory Usage: 1489kB
                                                         Rows Removed by Filter: 1
                                                         Buffers: temp read=238 written=1
-                                                        ->  CTE Scan on task_facts task_facts_1  (cost=0.00..1401.42 rows=34860 width=40) (actual time=0.020..4.080 rows=25017 loops=1)
+                                                        ->  CTE Scan on task_facts task_facts_1  (cost=0.00..1401.42 rows=34860 width=40) (actual time=0.033..4.981 rows=25017 loops=1)
                                                               Filter: ((NOT is_done) AND (assignee_id IS NOT NULL))
                                                               Rows Removed by Filter: 45019
                                                               Buffers: temp read=238 written=1
-                    ->  Hash  (cost=42.14..42.14 rows=2014 width=27) (actual time=0.425..0.425 rows=2014 loops=1)
+                    ->  Hash  (cost=42.14..42.14 rows=2014 width=27) (actual time=0.382..0.382 rows=2014 loops=1)
                           Buckets: 2048  Batches: 1  Memory Usage: 135kB
                           Buffers: shared hit=22
-                          ->  Seq Scan on users owner  (cost=0.00..42.14 rows=2014 width=27) (actual time=0.008..0.201 rows=2014 loops=1)
+                          ->  Seq Scan on users owner  (cost=0.00..42.14 rows=2014 width=27) (actual time=0.007..0.143 rows=2014 loops=1)
                                 Buffers: shared hit=22
-              ->  Hash  (cost=42.14..42.14 rows=2014 width=27) (actual time=0.330..0.331 rows=2014 loops=1)
+              ->  Hash  (cost=42.14..42.14 rows=2014 width=27) (actual time=0.594..0.594 rows=2014 loops=1)
                     Buckets: 2048  Batches: 1  Memory Usage: 135kB
                     Buffers: shared hit=22
-                    ->  Seq Scan on users bu  (cost=0.00..42.14 rows=2014 width=27) (actual time=0.007..0.124 rows=2014 loops=1)
+                    ->  Seq Scan on users bu  (cost=0.00..42.14 rows=2014 width=27) (actual time=0.010..0.218 rows=2014 loops=1)
                           Buffers: shared hit=22
 Planning:
   Buffers: shared hit=437
-Planning Time: 2.341 ms
-Execution Time: 83.603 ms
+Planning Time: 4.384 ms
+Execution Time: 90.591 ms

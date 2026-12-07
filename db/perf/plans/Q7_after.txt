@@ -1,0 +1,119 @@
+SELECT code, contract_amount, invoiced_amount, paid_amount, fact_cost, forecast_cost, margin_pct, verdict
+        FROM v_contract_pnl WHERE project_id = 531
+
+Subquery Scan on v_contract_pnl  (cost=34406.41..36109.77 rows=5 width=202) (actual time=299.599..299.634 rows=1 loops=1)
+  Buffers: shared hit=8086, temp read=762 written=1588
+  ->  Nested Loop Left Join  (cost=34406.41..36109.72 rows=5 width=1216) (actual time=299.599..299.632 rows=1 loops=1)
+        Buffers: shared hit=8086, temp read=762 written=1588
+        CTE task_fact
+          ->  HashAggregate  (cost=22777.43..25137.18 rows=68531 width=68) (actual time=128.709..190.272 rows=76462 loops=1)
+                Group Key: w.task_id
+                Planned Partitions: 8  Batches: 9  Memory Usage: 8401kB  Disk Usage: 7224kB
+                Buffers: shared hit=4535, temp read=510 written=1336
+                ->  Hash Left Join  (cost=5873.37..13359.03 rows=136375 width=15) (actual time=20.193..78.196 rows=136375 loops=1)
+                      Hash Cond: (w.user_id = er_1.user_id)
+                      Join Filter: ((w.work_date >= er_1.valid_from) AND ((er_1.valid_to IS NULL) OR (w.work_date <= er_1.valid_to)))
+                      Rows Removed by Join Filter: 136339
+                      Buffers: shared hit=4535
+                      ->  Hash Join  (cost=5757.01..8481.76 rows=136375 width=18) (actual time=19.354..50.897 rows=136375 loops=1)
+                            Hash Cond: (w.task_id = t_1.task_id)
+                            Buffers: shared hit=4509
+                            ->  Seq Scan on worklogs w  (cost=0.00..2366.75 rows=136375 width=18) (actual time=0.005..6.555 rows=136375 loops=1)
+                                  Buffers: shared hit=1003
+                            ->  Hash  (cost=4506.45..4506.45 rows=100045 width=4) (actual time=18.777..18.777 rows=100045 loops=1)
+                                  Buckets: 131072  Batches: 1  Memory Usage: 4542kB
+                                  Buffers: shared hit=3506
+                                  ->  Seq Scan on tasks t_1  (cost=0.00..4506.45 rows=100045 width=4) (actual time=0.004..8.204 rows=100045 loops=1)
+                                        Buffers: shared hit=3506
+                      ->  Hash  (cost=66.16..66.16 rows=4016 width=17) (actual time=0.799..0.800 rows=4016 loops=1)
+                            Buckets: 4096  Batches: 1  Memory Usage: 229kB
+                            Buffers: shared hit=26
+                            ->  Seq Scan on employee_rates er_1  (cost=0.00..66.16 rows=4016 width=17) (actual time=0.007..0.305 rows=4016 loops=1)
+                                  Buffers: shared hit=26
+        CTE spent
+          ->  HashAggregate  (cost=9058.33..9078.42 rows=1005 width=132) (actual time=290.840..291.219 rows=1007 loops=1)
+                Group Key: t_2.project_id
+                Batches: 1  Memory Usage: 1345kB
+                Buffers: shared hit=8041, temp read=510 written=1587
+                ->  Hash Right Join  (cost=5757.01..7307.54 rows=100045 width=78) (actual time=156.919..267.329 rows=100045 loops=1)
+                      Hash Cond: (tf_1.task_id = t_2.task_id)
+                      Buffers: shared hit=8041, temp read=510 written=1587
+                      ->  CTE Scan on task_fact tf_1  (cost=0.00..1370.62 rows=68531 width=68) (actual time=128.712..211.342 rows=76462 loops=1)
+                            Buffers: shared hit=4535, temp read=510 written=1587
+                      ->  Hash  (cost=4506.45..4506.45 rows=100045 width=18) (actual time=27.564..27.564 rows=100045 loops=1)
+                            Buckets: 131072  Batches: 1  Memory Usage: 6119kB
+                            Buffers: shared hit=3506
+                            ->  Seq Scan on tasks t_2  (cost=0.00..4506.45 rows=100045 width=18) (actual time=0.005..15.390 rows=100045 loops=1)
+                                  Buffers: shared hit=3506
+        ->  Nested Loop Left Join  (cost=190.80..1870.60 rows=1 width=150) (actual time=299.561..299.565 rows=1 loops=1)
+              Buffers: shared hit=8086, temp read=762 written=1588
+              ->  Nested Loop Left Join  (cost=186.50..1858.22 rows=1 width=86) (actual time=299.541..299.545 rows=1 loops=1)
+                    Buffers: shared hit=8081, temp read=762 written=1588
+                    ->  Nested Loop  (cost=185.94..1786.03 rows=1 width=54) (actual time=299.510..299.513 rows=1 loops=1)
+                          Join Filter: (cu.customer_id = c.customer_id)
+                          Rows Removed by Join Filter: 57
+                          Buffers: shared hit=8054, temp read=762 written=1588
+                          ->  Nested Loop Left Join  (cost=185.94..1778.47 rows=1 width=58) (actual time=299.497..299.500 rows=1 loops=1)
+                                Buffers: shared hit=8053, temp read=762 written=1588
+                                ->  Nested Loop  (cost=0.55..16.59 rows=1 width=26) (actual time=0.031..0.033 rows=1 loops=1)
+                                      Buffers: shared hit=6
+                                      ->  Index Scan using contracts_pkey on contracts c  (cost=0.27..8.29 rows=1 width=13) (actual time=0.014..0.015 rows=1 loops=1)
+                                            Index Cond: (project_id = 531)
+                                            Buffers: shared hit=3
+                                      ->  Index Scan using uq_projects_customer on projects p  (cost=0.28..8.29 rows=1 width=17) (actual time=0.015..0.016 rows=1 loops=1)
+                                            Index Cond: (project_id = 531)
+                                            Buffers: shared hit=3
+                                ->  GroupAggregate  (cost=185.39..1761.85 rows=1 width=36) (actual time=299.465..299.466 rows=1 loops=1)
+                                      Buffers: shared hit=8047, temp read=762 written=1588
+                                      ->  Nested Loop  (cost=185.39..1760.22 rows=130 width=105) (actual time=292.385..299.449 rows=25 loops=1)
+                                            Buffers: shared hit=8047, temp read=762 written=1588
+                                            ->  CTE Scan on spent sp_1  (cost=0.00..22.61 rows=5 width=68) (actual time=291.025..291.399 rows=1 loops=1)
+                                                  Filter: (project_id = 531)
+                                                  Rows Removed by Filter: 1006
+                                                  Buffers: shared hit=8041, temp read=510 written=1587
+                                            ->  Materialize  (cost=185.39..1736.04 rows=26 width=41) (actual time=1.358..8.045 rows=25 loops=1)
+                                                  Buffers: shared hit=6, temp read=252 written=1
+                                                  ->  Hash Right Join  (cost=185.39..1735.91 rows=26 width=41) (actual time=1.356..8.038 rows=25 loops=1)
+                                                        Hash Cond: (tf.task_id = t.task_id)
+                                                        Buffers: shared hit=6, temp read=252 written=1
+                                                        ->  CTE Scan on task_fact tf  (cost=0.00..1370.62 rows=68531 width=36) (actual time=0.060..3.890 rows=76462 loops=1)
+                                                              Buffers: temp read=252 written=1
+                                                        ->  Hash  (cost=185.06..185.06 rows=26 width=13) (actual time=0.075..0.075 rows=25 loops=1)
+                                                              Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                                                              Buffers: shared hit=6
+                                                              ->  Index Scan using ix_tasks_project_assignee on tasks t  (cost=0.29..185.06 rows=26 width=13) (actual time=0.059..0.071 rows=25 loops=1)
+                                                                    Index Cond: (project_id = 531)
+                                                                    Filter: ((status)::text <> 'done'::text)
+                                                                    Rows Removed by Filter: 75
+                                                                    Buffers: shared hit=6
+                          ->  Seq Scan on customers cu  (cost=0.00..5.03 rows=203 width=4) (actual time=0.007..0.009 rows=58 loops=1)
+                                Buffers: shared hit=1
+                    ->  GroupAggregate  (cost=0.56..72.16 rows=1 width=36) (actual time=0.029..0.029 rows=1 loops=1)
+                          Buffers: shared hit=27
+                          ->  Nested Loop  (cost=0.56..72.14 rows=6 width=9) (actual time=0.018..0.027 rows=6 loops=1)
+                                Buffers: shared hit=27
+                                ->  Index Only Scan using project_members_pkey on project_members pm  (cost=0.28..8.39 rows=6 width=8) (actual time=0.009..0.009 rows=6 loops=1)
+                                      Index Cond: (project_id = 531)
+                                      Heap Fetches: 0
+                                      Buffers: shared hit=3
+                                ->  Index Scan using ix_employee_rates_user_from on employee_rates er  (cost=0.28..10.61 rows=1 width=9) (actual time=0.002..0.002 rows=1 loops=6)
+                                      Index Cond: ((user_id = pm.user_id) AND (valid_from <= CURRENT_DATE))
+                                      Filter: ((valid_to IS NULL) OR (CURRENT_DATE <= valid_to))
+                                      Rows Removed by Filter: 1
+                                      Buffers: shared hit=24
+              ->  GroupAggregate  (cost=4.30..12.36 rows=1 width=100) (actual time=0.016..0.017 rows=1 loops=1)
+                    Buffers: shared hit=5
+                    ->  Bitmap Heap Scan on contract_milestones  (cost=4.30..12.31 rows=3 width=15) (actual time=0.009..0.012 rows=3 loops=1)
+                          Recheck Cond: (project_id = 531)
+                          Heap Blocks: exact=3
+                          Buffers: shared hit=5
+                          ->  Bitmap Index Scan on ix_milestones_project  (cost=0.00..4.30 rows=3 width=0) (actual time=0.004..0.004 rows=3 loops=1)
+                                Index Cond: (project_id = 531)
+                                Buffers: shared hit=2
+        ->  CTE Scan on spent sp  (cost=0.00..22.61 rows=5 width=100) (actual time=0.012..0.037 rows=1 loops=1)
+              Filter: (project_id = 531)
+              Rows Removed by Filter: 1006
+Planning:
+  Buffers: shared hit=926
+Planning Time: 8.133 ms
+Execution Time: 304.785 ms

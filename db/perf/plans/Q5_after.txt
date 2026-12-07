@@ -12,28 +12,28 @@ SELECT p.code, u.full_name, pm.role,
         JOIN users u ON u.user_id = pm.user_id
         WHERE p.status = 'active'
 
-Hash Join  (cost=102.45..1817469.41 rows=3607 width=84) (actual time=232.654..369.517 rows=3617 loops=1)
+Hash Join  (cost=102.45..1835363.55 rows=3607 width=84) (actual time=240.864..386.830 rows=3617 loops=1)
   Hash Cond: (pm.user_id = u.user_id)
-  Buffers: shared hit=66423
-  ->  Hash Join  (cost=35.14..150.32 rows=3607 width=21) (actual time=232.237..233.487 rows=3617 loops=1)
+  Buffers: shared hit=66426
+  ->  Hash Join  (cost=35.14..153.32 rows=3607 width=21) (actual time=240.460..241.944 rows=3617 loops=1)
         Hash Cond: (pm.project_id = p.project_id)
-        Buffers: shared hit=54
-        ->  Seq Scan on project_members pm  (cost=0.00..99.29 rows=6029 width=16) (actual time=0.008..0.367 rows=6029 loops=1)
-              Buffers: shared hit=39
-        ->  Hash  (cost=27.60..27.60 rows=603 width=9) (actual time=232.204..232.204 rows=603 loops=1)
+        Buffers: shared hit=57
+        ->  Seq Scan on project_members pm  (cost=0.00..102.29 rows=6029 width=16) (actual time=240.280..241.010 rows=6029 loops=1)
+              Buffers: shared hit=42
+        ->  Hash  (cost=27.60..27.60 rows=603 width=9) (actual time=0.160..0.161 rows=603 loops=1)
               Buckets: 1024  Batches: 1  Memory Usage: 34kB
               Buffers: shared hit=15
-              ->  Seq Scan on projects p  (cost=0.00..27.60 rows=603 width=9) (actual time=232.045..232.143 rows=603 loops=1)
+              ->  Seq Scan on projects p  (cost=0.00..27.60 rows=603 width=9) (actual time=0.025..0.107 rows=603 loops=1)
                     Filter: ((status)::text = 'active'::text)
                     Rows Removed by Filter: 405
                     Buffers: shared hit=15
-  ->  Hash  (cost=42.14..42.14 rows=2014 width=27) (actual time=0.320..0.320 rows=2014 loops=1)
+  ->  Hash  (cost=42.14..42.14 rows=2014 width=27) (actual time=0.268..0.268 rows=2014 loops=1)
         Buckets: 2048  Batches: 1  Memory Usage: 135kB
         Buffers: shared hit=22
-        ->  Seq Scan on users u  (cost=0.00..42.14 rows=2014 width=27) (actual time=0.009..0.175 rows=2014 loops=1)
+        ->  Seq Scan on users u  (cost=0.00..42.14 rows=2014 width=27) (actual time=0.007..0.122 rows=2014 loops=1)
               Buffers: shared hit=22
   SubPlan 1
-    ->  Aggregate  (cost=8.32..8.33 rows=1 width=8) (actual time=0.002..0.002 rows=1 loops=3617)
+    ->  Aggregate  (cost=8.32..8.33 rows=1 width=8) (actual time=0.003..0.003 rows=1 loops=3617)
           Buffers: shared hit=11479
           ->  Index Scan using ix_tasks_project_assignee on tasks t  (cost=0.29..8.31 rows=1 width=0) (actual time=0.001..0.002 rows=4 loops=3617)
                 Index Cond: ((project_id = pm.project_id) AND (assignee_id = pm.user_id))
@@ -41,7 +41,7 @@ Hash Join  (cost=102.45..1817469.41 rows=3607 width=84) (actual time=232.654..36
                 Rows Removed by Filter: 12
                 Buffers: shared hit=11479
   SubPlan 2
-    ->  Aggregate  (cost=8.32..8.33 rows=1 width=32) (actual time=0.002..0.002 rows=1 loops=3617)
+    ->  Aggregate  (cost=8.32..8.33 rows=1 width=32) (actual time=0.003..0.003 rows=1 loops=3617)
           Buffers: shared hit=11479
           ->  Index Scan using ix_tasks_project_assignee on tasks t_1  (cost=0.29..8.31 rows=1 width=5) (actual time=0.001..0.002 rows=4 loops=3617)
                 Index Cond: ((project_id = pm.project_id) AND (assignee_id = pm.user_id))
@@ -49,25 +49,25 @@ Hash Join  (cost=102.45..1817469.41 rows=3607 width=84) (actual time=232.654..36
                 Rows Removed by Filter: 12
                 Buffers: shared hit=11479
   SubPlan 3
-    ->  Aggregate  (cost=487.14..487.15 rows=1 width=8) (actual time=0.032..0.032 rows=1 loops=3617)
+    ->  Aggregate  (cost=492.10..492.11 rows=1 width=8) (actual time=0.034..0.034 rows=1 loops=3617)
           Buffers: shared hit=43389
-          ->  Hash Join  (cost=187.21..487.14 rows=1 width=8) (actual time=0.021..0.030 rows=33 loops=3617)
+          ->  Hash Join  (cost=188.16..492.10 rows=1 width=8) (actual time=0.023..0.032 rows=33 loops=3617)
                 Hash Cond: (c.task_id = t_2.task_id)
                 Buffers: shared hit=43389
-                ->  Index Scan using ix_comments_author on comments c  (cost=0.29..299.96 rows=100 width=12) (actual time=0.001..0.008 rows=100 loops=3617)
+                ->  Index Scan using ix_comments_author on comments c  (cost=0.29..303.97 rows=100 width=12) (actual time=0.001..0.008 rows=100 loops=3617)
                       Index Cond: (author_id = pm.user_id)
                       Buffers: shared hit=18132
-                ->  Hash  (cost=185.67..185.67 rows=100 width=4) (actual time=0.015..0.015 rows=100 loops=3617)
+                ->  Hash  (cost=186.62..186.62 rows=100 width=4) (actual time=0.016..0.016 rows=100 loops=3617)
                       Buckets: 1024  Batches: 1  Memory Usage: 12kB
                       Buffers: shared hit=25257
-                      ->  Index Scan using ix_tasks_project_assignee on tasks t_2  (cost=0.29..185.67 rows=100 width=4) (actual time=0.001..0.009 rows=100 loops=3617)
+                      ->  Index Scan using ix_tasks_project_assignee on tasks t_2  (cost=0.29..186.62 rows=100 width=4) (actual time=0.001..0.009 rows=100 loops=3617)
                             Index Cond: (project_id = pm.project_id)
                             Buffers: shared hit=25257
 Planning:
-  Buffers: shared hit=599
-Planning Time: 1.809 ms
+  Buffers: shared hit=600
+Planning Time: 4.842 ms
 JIT:
-  Functions: 62
+  Functions: 61
   Options: Inlining true, Optimization true, Expressions true, Deforming true
-  Timing: Generation 1.608 ms, Inlining 47.999 ms, Optimization 107.489 ms, Emission 76.583 ms, Total 233.678 ms
-Execution Time: 384.363 ms
+  Timing: Generation 1.636 ms, Inlining 52.646 ms, Optimization 105.569 ms, Emission 82.091 ms, Total 241.942 ms
+Execution Time: 402.523 ms

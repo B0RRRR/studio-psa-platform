@@ -39,8 +39,10 @@ def run(db, sql):
 def main():
     db, label = sys.argv[1], sys.argv[2]
     project = sys.argv[3] if len(sys.argv) > 3 else "TRACK"
-    mods = statements(Q / "queries.sql") + statements(Q / "reports.sql")
-    names = [str(i) for i in range(1, len(mods) - 1)] + ["О1", "О2"]
+    q_mods = statements(Q / "queries.sql")
+    r_mods = statements(Q / "reports.sql")
+    mods = q_mods + r_mods
+    names = [str(i) for i in range(1, len(q_mods) + 1)] + [f"О{i}" for i in range(1, len(r_mods) + 1)]
     res = {}
     for name, sql in zip(names, mods):
         sql = sql.replace(":'today'::date", "DATE '2026-11-14'").replace(":'project'", f"'{project}'")
