@@ -1,8 +1,7 @@
--- 009. Пакетная загрузка задач (например, бэклога от заказчика из CSV).
--- Строки файла сначала копируются в промежуточную таблицу как текст (COPY),
+-- 009. Пакетная загрузка задач.
+-- Строки файла сначала копируются в промежуточную таблицу как текст,
 -- затем import_tasks проверяет их, загружает корректные и сохраняет причину
 -- отказа для остальных. Таблицы служебные.
-
 CREATE TABLE import_batches (
     batch_id   SERIAL      PRIMARY KEY,
     file_name  TEXT        NOT NULL,
@@ -25,13 +24,13 @@ CREATE TABLE import_task_rows (
     estimate_hours TEXT,
     due_date       TEXT,
     assignee_email TEXT,
-    error          TEXT,                    -- причина отказа; NULL — строка корректна
-    task_id        INTEGER,                 -- созданная задача
+    error          TEXT,
+    task_id        INTEGER,
 
     PRIMARY KEY (batch_id, line_no)
 );
 
--- Дата из текста или NULL, если текст не является датой (2026-02-30 и т. п.).
+-- Дата из текста или NULL.
 CREATE FUNCTION try_date(s text) RETURNS date
 LANGUAGE plpgsql STABLE AS $$
 BEGIN
@@ -52,8 +51,7 @@ BEGIN
         RAISE EXCEPTION 'Пакет % не найден или уже обработан', p_batch USING ERRCODE = 'no_data_found';
     END IF;
 
-    -- 1. Проверки. Каждая записывает причину только тем строкам, у которых её ещё нет,
-    --    поэтому у строки остаётся первая найденная ошибка.
+    -- 1. Проверки.
     UPDATE import_task_rows r SET error = 'неизвестный код проекта'
     WHERE batch_id = p_batch AND error IS NULL
       AND NOT EXISTS (SELECT 1 FROM projects p WHERE p.code = upper(trim(r.project_code)));
@@ -102,9 +100,7 @@ BEGIN
           WHERE batch_id = p_batch AND error IS NULL) d
     WHERE r.batch_id = p_batch AND r.line_no = d.line_no AND d.line_no > d.first_line;
 
-    -- 2. Загрузка корректных строк одной командой. Если она всё же упадёт
-    --    (например, параллельно создали задачу с тем же названием), блок EXCEPTION
-    --    откатит все вставки пакета, а пакет будет помечен как неуспешный.
+    -- 2. Загрузка корректных строк.
     BEGIN
         WITH ins AS (
             INSERT INTO tasks (project_id, title, description, priority, estimate_hours, due_date, assignee_id)

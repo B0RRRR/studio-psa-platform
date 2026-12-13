@@ -2,7 +2,7 @@
 -- договоров и внутренние трудозатраты по проекту DATA).
 -- Загружается после control_worklogs.sql (db/init.sh).
 --
--- Эталонные контрольные значения (для автотестов на SEED_DEMO=0, today = 2026-11-14):
+-- Эталонные контрольные значения:
 --   * У сотрудников 3 (Сидоров) и 10 (Николаев) ставка менялась в течение 2026 года,
 --     что позволяет проверять исторический расчёт employee_rate_on(user_id, work_date).
 --   * Фактическая себестоимость договоров:
@@ -18,11 +18,11 @@ ALTER TABLE employee_rates      DISABLE TRIGGER trg_employee_rates_audit;
 ALTER TABLE contract_milestones DISABLE TRIGGER trg_contract_milestones_audit;
 ALTER TABLE worklogs            DISABLE TRIGGER USER;
 
--- 1. Исторические часовые ставки себестоимости (₽/ч) для всех контрольных сотрудников.
+-- 1. Исторические часовые ставки себестоимости для всех контрольных сотрудников.
 INSERT INTO employee_rates (user_id, hourly_cost, valid_from, valid_to) VALUES
     (1,  2500.00, '2026-01-01', NULL),
     (2,  2500.00, '2026-01-01', NULL),
-    -- Повышение ставки Сидорова с 1 июля 2026: COR считается по 1800, SHOP/MOB — по 2200
+    -- Повышение ставки Сидорова с 1 июля 2026
     (3,  1800.00, '2026-01-01', '2026-06-30'),
     (3,  2200.00, '2026-07-01', NULL),
     (4,  1500.00, '2026-01-01', NULL),
@@ -39,7 +39,7 @@ INSERT INTO employee_rates (user_id, hourly_cost, valid_from, valid_to) VALUES
     (16, 2200.00, '2026-04-01', NULL),
     (17, 1500.00, '2026-08-01', NULL);
 
--- 2. Этапы оплаты по контрольным договорам (создаются в planned и переводятся через advance_milestone_status).
+-- 2. Этапы оплаты по контрольным договорам.
 -- COR (project 2, сумма 450 000): оба этапа оплачены.
 INSERT INTO contract_milestones (milestone_id, project_id, title, amount, due_date) VALUES
     (1, 2, 'Аванс 50%',                          225000.00, '2026-03-10'),

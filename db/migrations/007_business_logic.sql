@@ -1,15 +1,13 @@
--- 007. Серверная логика: триггеры бизнес-правил и бизнес-операции.
---
--- Собственные коды ошибок (класс PM) приложение превращает в понятные ответы API:
---   PM001 — недопустимый переход статуса задачи;
---   PM002 — задачу без исполнителя нельзя взять в работу;
---   PM003 — операция недопустима в текущем состоянии спринта;
---   PM004 — превышена ёмкость спринта;
---   PM005 — договор возможен только у проекта с заказчиком.
+-- 007. триггеры бизнес-правил и бизнес-операции.
+-- Собственные коды ошибок:
+--   PM001 - недопустимый переход статуса задачи;
+--   PM002 - задачу без исполнителя нельзя взять в работу;
+--   PM003 - операция недопустима в текущем состоянии спринта;
+--   PM004 - превышена ёмкость спринта;
+--   PM005 - договор возможен только у проекта с заказчиком.
 
--- ---------------------------------------------------------------- статусы задач
--- Жизненный цикл: todo → in_progress → review → done;
--- возвраты: in_progress → todo, review → in_progress (замечания), done → in_progress (переоткрытие).
+-- статусы задач
+-- todo - in_progress - review - done;
 CREATE FUNCTION task_status_guard() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -29,7 +27,6 @@ BEGIN
         RAISE EXCEPTION 'Задача % не назначена: взять её в работу нельзя', OLD.task_id
             USING ERRCODE = 'PM002';
     END IF;
-    -- момент завершения ставится автоматически и снимается при переоткрытии
     IF NEW.status = 'done' THEN
         NEW.completed_at := COALESCE(NEW.completed_at, now());
     ELSIF OLD.status = 'done' THEN
@@ -41,7 +38,7 @@ END $$;
 CREATE TRIGGER trg_tasks_status_guard BEFORE UPDATE OF status ON tasks
     FOR EACH ROW EXECUTE FUNCTION task_status_guard();
 
--- История статусов. SECURITY DEFINER: историю пишет только триггер.
+-- История статусов. 
 CREATE FUNCTION task_status_log() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
@@ -61,10 +58,8 @@ END $$;
 CREATE TRIGGER trg_tasks_status_log AFTER INSERT OR UPDATE OF status ON tasks
     FOR EACH ROW EXECUTE FUNCTION task_status_log();
 
--- ---------------------------------------------------------------- ёмкость спринта
--- Сумма оценок задач спринта не превышает его ёмкость. Строка спринта блокируется
--- (FOR UPDATE), поэтому параллельные планирования в один спринт выполняются по очереди,
--- и каждое видит задачи, добавленные предыдущим (уровень изоляции READ COMMITTED).
+-- ёмкость спринта
+-- Сумма оценок задач спринта не превышает его ёмкость.
 CREATE FUNCTION sprint_capacity_guard() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE
@@ -76,7 +71,7 @@ BEGIN
     END IF;
     IF TG_OP = 'UPDATE' AND NEW.sprint_id = OLD.sprint_id
        AND NEW.estimate_hours <= OLD.estimate_hours THEN
-        RETURN NEW;                            -- уменьшение оценки ёмкость не нарушает
+        RETURN NEW;
     END IF;
 
     SELECT * INTO s FROM sprints WHERE sprint_id = NEW.sprint_id FOR UPDATE;
@@ -119,10 +114,8 @@ END $$;
 CREATE TRIGGER trg_sprints_capacity BEFORE UPDATE OF capacity_hours ON sprints
     FOR EACH ROW EXECUTE FUNCTION sprint_capacity_shrink_guard();
 
--- ---------------------------------------------------------------- бизнес-операции
--- Создание проекта: проект, владелец как руководитель, команда и договор — атомарно.
--- p_members: [{"user_id": 3, "role": "developer"}, ...]
--- p_contract: {"number": "Д-2026/030", "signed_on": "2026-11-20", "amount": 900000, "budget_hours": 300}
+-- бизнес-операции
+-- Создание проекта
 CREATE FUNCTION create_project(
     p_name        text,
     p_code        text,
@@ -164,8 +157,7 @@ BEGIN
 END $$;
 
 -- Закрытие спринта: активный спринт закрывается, следующий запланированный спринт
--- проекта становится активным, незавершённые задачи переходят в него (если следующего
--- нет — возвращаются в бэклог). Если задачи не помещаются в следующий спринт,
+-- проекта становится активным, незавершённые задачи переходят в него. Если задачи не помещаются в следующий спринт,
 -- операция отменяется целиком. Возвращает число перенесённых задач.
 CREATE FUNCTION close_sprint(p_sprint integer) RETURNS integer
 LANGUAGE plpgsql AS $$

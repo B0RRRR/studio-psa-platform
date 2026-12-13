@@ -1,10 +1,10 @@
--- 014. Этапы оплаты / акты по договорам (contract_milestones).
+-- 014. Этапы оплаты / акты по договорам
 -- Сумма всех этапов договора не может превышать contracts.amount; статус этапа проходит
--- строгий жизненный цикл planned → invoiced → paid с автоматической фиксацией времени.
+-- жизненный цикл planned → invoiced → paid с автоматической фиксацией времени.
 --
 -- Новые коды ошибок:
---   PM008 — сумма этапов оплаты превышает сумму договора (или попытка уменьшить сумму договора ниже этапов);
---   PM009 — недопустимый переход статуса этапа оплаты (разрешено только planned → invoiced → paid).
+--   PM008 - сумма этапов оплаты превышает сумму договора (или попытка уменьшить сумму договора ниже этапов);
+--   PM009 - недопустимый переход статуса этапа оплаты
 
 CREATE TABLE contract_milestones (
     milestone_id SERIAL         PRIMARY KEY,
@@ -30,8 +30,6 @@ CREATE TABLE contract_milestones (
 CREATE INDEX ix_milestones_project ON contract_milestones (project_id);
 
 -- Контроль лимита суммы этапов договора и жизненного цикла статуса этапа.
--- Строка договора блокируется (FOR UPDATE), поэтому параллельные добавления и изменения
--- этапов одного договора сериализуются (как блокировка спринта в sprint_capacity_guard).
 CREATE FUNCTION milestone_guard() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE
@@ -40,7 +38,6 @@ DECLARE
 BEGIN
     SELECT * INTO c FROM contracts WHERE project_id = NEW.project_id FOR UPDATE;
     IF NOT FOUND THEN
-        -- Позволяем стандартному внешнему ключу вернуть 23503 (foreign_key_violation).
         RETURN NEW;
     END IF;
 
@@ -110,7 +107,7 @@ CREATE TRIGGER trg_contracts_amount_shrink BEFORE UPDATE OF amount ON contracts
 CREATE TRIGGER trg_contract_milestones_audit AFTER INSERT OR UPDATE OR DELETE ON contract_milestones
     FOR EACH ROW EXECUTE FUNCTION audit_row('milestone_id');
 
--- Атомарный переход статуса этапа оплаты (planned → invoiced → paid).
+-- Атомарный переход статуса этапа оплаты.
 -- Если p_new_status не задан, переводит этап на следующий шаг жизненного цикла.
 CREATE FUNCTION advance_milestone_status(
     p_milestone_id integer,

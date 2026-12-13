@@ -1,7 +1,5 @@
 -- 008. Представления для приложения и материализованная сводка по проектам.
-
 -- Карточка задачи: ключ, проект, исполнитель, спринт, метки, признак просрочки.
--- Через неё приложение выдаёт списки задач с фильтрацией, сортировкой и пагинацией.
 CREATE VIEW v_task_cards AS
 SELECT t.task_id,
        p.code || '-' || t.task_id               AS task_key,
@@ -47,9 +45,8 @@ JOIN projects p    ON p.project_id = s.project_id
 LEFT JOIN tasks t  ON t.sprint_id = s.sprint_id
 GROUP BY s.sprint_id, p.project_id;
 
--- Сводка по проектам для руководства. Расчёт читает задачи, историю и договоры
--- целиком, поэтому результат материализуется и обновляется по запросу
--- (refresh_project_stats) или приложением по расписанию.
+-- Сводка по проектам. Считаем все проекты, процент освоения бюджета часов договора и время
+-- последнего обновления (спринт / задача).
 CREATE MATERIALIZED VIEW mv_project_stats AS
 WITH t AS (
     SELECT project_id,
@@ -60,7 +57,7 @@ WITH t AS (
            COALESCE(sum(estimate_hours) FILTER (WHERE status = 'done'), 0) AS hours_done
     FROM tasks
     GROUP BY project_id
-), cycle AS (                       -- время цикла: от первого взятия в работу до завершения
+), cycle AS (
     SELECT t.project_id,
            round(avg(EXTRACT(epoch FROM t.completed_at - h.started) / 86400)::numeric, 1) AS avg_cycle_days
     FROM tasks t
@@ -89,10 +86,9 @@ LEFT JOIN t         ON t.project_id = p.project_id
 LEFT JOIN contracts c  ON c.project_id = p.project_id
 LEFT JOIN cycle cy  ON cy.project_id = p.project_id;
 
-CREATE UNIQUE INDEX uq_mv_project_stats ON mv_project_stats (project_id);   -- нужен для CONCURRENTLY
+CREATE UNIQUE INDEX uq_mv_project_stats ON mv_project_stats (project_id);
 
--- Обновление без блокировки читателей. SECURITY DEFINER: обновлять представление
--- может только его владелец, роли приложения дано право вызвать эту функцию.
+-- Обновление без блокировки читателей.
 CREATE FUNCTION refresh_project_stats() RETURNS timestamp
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN

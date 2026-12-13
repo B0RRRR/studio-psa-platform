@@ -1,7 +1,4 @@
--- 004. Заказчики проектов. У внутреннего проекта заказчика нет (NULL);
--- заказчика с проектами удалить нельзя (RESTRICT).
--- Исходный сценарий с переносом данных — Lab1/migration_customers.sql.
-
+-- 004. Заказчики проектов. У внутреннего проекта заказчика нет
 CREATE TABLE customers (
     customer_id  SERIAL       PRIMARY KEY,
     name         VARCHAR(150) NOT NULL UNIQUE,

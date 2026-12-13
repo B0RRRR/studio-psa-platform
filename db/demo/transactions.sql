@@ -1,7 +1,4 @@
--- Демонстрация атомарности составных бизнес-операций: успешное выполнение
--- и полный откат при ошибке. Запускать на демонстрационной копии базы:
---   psql -d pm_demo -f db/demo/transactions.sql
--- Ошибки в сценарии ожидаемы: после каждой показывается, что данные не изменились.
+-- Демонстрация атомарности составных бизнес-операций
 \set ON_ERROR_STOP off
 \pset footer off
 SELECT set_config('app.user_id', (SELECT user_id::text FROM users WHERE email = 'ivanov@mail.ru'), false) \g /dev/null

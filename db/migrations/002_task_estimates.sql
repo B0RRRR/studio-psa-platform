@@ -1,7 +1,6 @@
--- 002. Оценка и завершение задач (ЛР № 2).
--- estimate_hours — плановая трудоёмкость (NULL — задача не оценена);
--- completed_at — момент завершения, заполнен тогда и только тогда, когда задача выполнена.
--- Исходный сценарий с переносом данных ЛР № 1 — Lab2/migration.sql.
+-- 002. Оценка и завершение задач.
+-- estimate_hours - плановая трудоёмкость;
+-- completed_at - момент завершения
 
 ALTER TABLE tasks ADD COLUMN estimate_hours NUMERIC(5, 1);
 ALTER TABLE tasks ADD COLUMN completed_at   TIMESTAMP;

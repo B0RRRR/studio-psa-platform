@@ -1,6 +1,4 @@
 -- 003. Метки задач и коды проектов.
--- Код проекта — короткий префикс ключа задачи (SHOP-42).
--- Исходный сценарий с переносом данных — Lab1/migration_tags.sql.
 
 CREATE TABLE marks (
     mark_id SERIAL PRIMARY KEY,

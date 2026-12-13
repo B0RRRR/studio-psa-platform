@@ -1,17 +1,16 @@
--- 015. Ресурсная аллокация сотрудников по проектам (project_members.allocation_pct).
--- Миграция меняет структуру заполненной базы с сохранением данных: существующим участникам
+-- 015. Ресурсная аллокация сотрудников по проектам.
+-- существующим участникам
 -- выставляется процент занятости так, чтобы суммарная аллокация по активным проектам ≤ 100 %.
---
 -- Новый код ошибки:
---   PM010 — превышена суммарная аллокация сотрудника по активным проектам (> 100 %).
+-- PM010 - превышена суммарная аллокация сотрудника по активным проектам.
 
 ALTER TABLE project_members
     ADD COLUMN allocation_pct SMALLINT NOT NULL DEFAULT 50,
     ADD CONSTRAINT chk_members_allocation CHECK (allocation_pct BETWEEN 5 AND 100);
 
--- ---------------------------------------------------------------- перенос существующих данных
+-- перенос существующих данных
 -- Руководителям задаём 30 %, исполнителям в одном активном проекте — 80 %,
--- при совмещении нескольких активных проектов — поровну (кратно 5 %, суммарно ≤ 100 %).
+-- при совмещении нескольких активных проектов - поровну.
 UPDATE project_members SET allocation_pct = 30 WHERE role = 'manager';
 
 WITH active_cnt AS (
@@ -32,9 +31,9 @@ JOIN projects p ON p.status = 'active'
 WHERE pm.user_id = ac.user_id
   AND pm.project_id = p.project_id;
 
--- ---------------------------------------------------------------- контроль аллокации (PM010)
--- Строка сотрудника в users блокируется (FOR NO KEY UPDATE), чтобы параллельные назначения
--- и активации проектов для одного сотрудника выполнялись последовательно (READ COMMITTED).
+-- контроль аллокации
+-- Строка сотрудника в users блокируется, чтобы параллельные назначения
+-- и активации проектов для одного сотрудника выполнялись последовательно.
 CREATE FUNCTION member_allocation_guard() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE
@@ -68,7 +67,6 @@ CREATE TRIGGER trg_members_allocation_guard
     FOR EACH ROW EXECUTE FUNCTION member_allocation_guard();
 
 -- При переводе проекта в статус 'active' проверяем суммарную аллокацию всех его участников.
--- Детерминированный порядок блокировки (ORDER BY user_id) исключает взаимные блокировки (deadlock).
 CREATE FUNCTION project_activation_allocation_guard() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE

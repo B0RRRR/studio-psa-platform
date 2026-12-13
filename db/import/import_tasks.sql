@@ -6,7 +6,7 @@
 
 INSERT INTO import_batches (file_name) VALUES (:'file') RETURNING batch_id AS batch \gset
 
--- Временная таблица с порядковым номером: так сохраняется номер строки файла.
+-- Временная таблица с порядковым номером.
 CREATE TEMP TABLE raw_rows (
     n              serial,
     project_code   text, title text, description text, priority text,
