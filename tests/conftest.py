@@ -1,15 +1,5 @@
 """Общие фикстуры автотестов API PSA-платформы (pytest + TestClient поверх реальной PostgreSQL).
 
-Как запускать.
-
-Локально (PostgreSQL с применённой схемой доступен, параметры подключения - из окружения)::
-
-    pip install -r api/requirements.txt -r tests/requirements.txt
-    export DB_HOST=localhost DB_PORT=5432 DB_NAME=project_mgmt DB_USER=pm_app DB_PASSWORD=...
-    python -m pytest tests -q
-
-В Docker::
-
     docker compose run --rm tests
 
 Приложение создаётся как ``create_app(load_settings())``, поэтому настройки берутся только

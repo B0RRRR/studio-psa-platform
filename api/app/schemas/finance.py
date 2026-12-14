@@ -65,3 +65,44 @@ class MilestoneAdvance(BaseModel):
         default=None, description="Целевой статус; не передан — следующий шаг planned → invoiced → paid"
     )
     at: datetime | None = Field(default=None, description="Момент перехода; не передан — текущее время")
+
+
+class WorklogUpdate(BaseModel):
+    """Корректировка записи учёта времени (допустима только пока задача в статусе in_progress или review)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    hours: Decimal | None = Field(
+        default=None, max_digits=3, decimal_places=1, description="Исправленное количество часов (проверяется БД)"
+    )
+    note: str | None = Field(default=None, max_length=200, description="Комментарий к списанию")
+
+
+class EmployeeRateCreate(BaseModel):
+    """Добавление периода часовой ставки себестоимости сотрудника."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    hourly_cost: Decimal = Field(..., max_digits=10, decimal_places=2, description="Часовая ставка себестоимости, ₽/ч")
+    valid_from: date = Field(..., description="Дата начала действия ставки (включительно)")
+    valid_to: date | None = Field(
+        default=None, description="Дата окончания действия ставки (NULL — действует бессрочно)"
+    )
+
+
+class EmployeeRateOut(BaseModel):
+    """Запись истории ставки себестоимости сотрудника."""
+
+    rate_id: int
+    user_id: int
+    hourly_cost: Decimal
+    valid_from: date
+    valid_to: date | None = None
+
+
+class EmployeeRateLookupOut(BaseModel):
+    """Действующая часовая ставка сотрудника на указанную дату (employee_rate_on)."""
+
+    user_id: int
+    on_date: date
+    hourly_cost: Decimal | None = None

@@ -10,13 +10,17 @@ from fastapi import FastAPI
 from app.config import Settings, get_settings
 from app.db import close_pool, init_pool
 from app.errors import register_error_handlers
+from app.routers.analytics import router as analytics_router
+from app.routers.audit import router as audit_router
 from app.routers.comments import router as comments_router
 from app.routers.customers import router as customers_router
 from app.routers.finance import router as finance_router
 from app.routers.health import router as health_router
+from app.routers.imports import router as imports_router
 from app.routers.project_setup import router as project_setup_router
 from app.routers.project_stats import router as project_stats_router
 from app.routers.projects import router as projects_router
+from app.routers.reports import router as reports_router
 from app.routers.sprints import router as sprints_router
 from app.routers.task_workflow import router as task_workflow_router
 from app.routers.tasks import router as tasks_router
@@ -54,7 +58,9 @@ TAGS_METADATA = [
     {"name": "sprints", "description": "Спринты, загрузка и burndown"},
     {"name": "finance", "description": "Трудозатраты и этапы оплаты договора"},
     {"name": "scenarios", "description": "Бизнес-сценарии: несколько таблиц в одной транзакции"},
-    {"name": "reports", "description": "Отчёты и сводки по материализованным представлениям"},
+    {"name": "reports", "description": "Комплексные аналитические отчёты (1–4) и сводные витрины"},
+    {"name": "analytics", "description": "Операционные и аналитические SQL-запросы (1–10)"},
+    {"name": "imports", "description": "Пакетная загрузка бэклога задач из CSV с валидацией (import_tasks)"},
 ]
 
 
@@ -89,6 +95,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(sprints_router)
     app.include_router(finance_router)
     app.include_router(project_stats_router)
+    app.include_router(reports_router)
+    app.include_router(analytics_router)
+    app.include_router(imports_router)
+    app.include_router(audit_router)
     return app
 
 

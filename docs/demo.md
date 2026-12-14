@@ -477,6 +477,13 @@ Invoke-RestMethod -Uri 'http://localhost:8000/api/reports/project-stats?sort_by=
 Invoke-RestMethod -Method Post -Uri http://localhost:8000/api/reports/project-stats/refresh -Headers @{'X-User-Id'='1'}
 ```
 
+### 8c. Аналитика P&L, утилизация студии, импорт CSV и журнал аудита
+
+- **P&L договоров (Отчёт 3):** `GET /api/reports/contracts-pnl?today=2026-12-14` — выручка, акты, фактическая и прогнозная себестоимость, маржа и вердикт по всем договорам.
+- **Утилизация студии (Отчёт 4):** `GET /api/reports/utilization?today=2026-12-14` — коммерческие и внутренние часы, `billable_pct`, текущая аллокация и ранги сотрудников.
+- **Пакетный импорт CSV:** `POST /api/imports/tasks` (`X-User-Id: 1`, файл `db/import/tasks_control_sample.csv`) → `201`: `loaded = 4`, `rejected = 8` с причинами отклонения по строкам.
+- **Журнал аудита:** `GET /api/audit-log?limit=10` — записи `INSERT`/`UPDATE` с `app_user_id` и `jsonb`-снимками `old_data`/`new_data`.
+
 ---
 
 ## 9. (Опционально) Демонстрации на уровне БД

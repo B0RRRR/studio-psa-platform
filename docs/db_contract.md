@@ -1,6 +1,6 @@
 # Контракт базы данных (для Backend, Analytics/UI и автотестов)
 
-Документ описывает интерфейс слоя БД (`PostgreSQL 16`, миграции `001`–`016`) для Участников 2 (`feat/api-core`) и 3 (`feat/analytics-ui-tests`).
+Документ описывает интерфейс слоя БД (`PostgreSQL 16`, миграции `001`–`017`) для серверного приложения FastAPI и автотестов.
 
 ## 1. Подключение, роль приложения и аудит
 
@@ -14,7 +14,9 @@
 ### Матрица прав `pm_app`
 | Объекты | Права `pm_app` |
 |---|---|
-| `users`, `customers`, `projects`, `project_members`, `tasks`, `comments`, `marks`, `marks_tasks`, `sprints`, `contracts`, `worklogs`, `employee_rates`, `contract_milestones` | `SELECT, INSERT, UPDATE, DELETE` + `USAGE` на соответствующие последовательности |
+| `users`, `customers`, `projects`, `project_members`, `tasks`, `comments`, `marks`, `marks_tasks`, `sprints`, `contracts`, `employee_rates` | `SELECT, INSERT, UPDATE, DELETE` + `USAGE` на соответствующие последовательности |
+| `worklogs` | `SELECT, INSERT, UPDATE` (без `DELETE` — финансовый факт списанных часов защищён от удаления в миграции `017`, корректировка фиксируется в `audit_log`) |
+| `contract_milestones` | `SELECT, INSERT, UPDATE (status, invoiced_at, paid_at)` (без `DELETE` и без изменения `amount`/`due_date`/`title` после создания — миграция `017`) |
 | `task_status_history`, `audit_log` | Только `SELECT` (пишут только триггеры `SECURITY DEFINER`) |
 | `import_batches` | `SELECT, INSERT, UPDATE (status, loaded, rejected, error)` |
 | `import_task_rows` | `SELECT, INSERT, UPDATE (error, task_id)` |
@@ -87,7 +89,7 @@
 
 ## 6. Эталонные значения на контрольном наборе (`SEED_DEMO=0`, `today = 2026-11-14`)
 
-Используются Участником 3 для автотестов `pytest` (сверка ≥ 3 аналитических запросов на контрольных данных).
+Используются для автотестов `tests/test_analytics.py` и `tests/test_imports.py` (Т8.4 — сверка ≥ 3 аналитических запросов на контрольных данных).
 
 ### 6.1. Исторические ставки `employee_rate_on(user_id, date)`
 - `employee_rate_on(3, '2026-03-10')` = **`1800.00`**, `employee_rate_on(3, '2026-09-15')` = **`2200.00`**
@@ -125,5 +127,20 @@
 | 16 | Павлов Игорь | developer | 80 | 20 | 0 | 16.0 | 0.0 | 35200.00 | 0.0 | 9 |
 | 17 | Захарова Юлия | tester | 80 | 20 | 0 | 8.0 | 0.0 | 12000.00 | 0.0 | 11 |
 
-### 6.5. Пакетный импорт CSV (`db/import/tasks_sample.csv` на `SEED_DEMO=1`)
-- `import_tasks(batch_id)` возвращает: **`loaded = 5`**, **`rejected = 7`** (причины в `import_task_rows.error` для строк 7–13).
+### 6.5. Пакетный импорт CSV (`import_tasks`)
+- **`db/import/tasks_control_sample.csv`** (на контрольном наборе `SEED_DEMO=0` и `SEED_DEMO=1`): `import_tasks(batch_id)` возвращает **`loaded = 4`**, **`rejected = 8`** (проверяются все ветки валидации: неизвестный проект, пустое название, некорректная оценка/приоритет/дата, неизвестный исполнитель, исполнитель не из команды проекта, дубликат названия).
+- **`db/import/tasks_sample.csv`** (на полном наборе `SEED_DEMO=1` с проектом `BILL`): `import_tasks(batch_id)` возвращает **`loaded = 5`**, **`rejected = 7`** (причины в `import_task_rows.error` для строк 7–13).
+
+---
+
+## 7. Распределение бизнес-логики между СУБД и приложением (Т4.5)
+
+Система спроектирована по принципу **Database-Centric Architecture**: инварианты предметной области обеспечиваются самой СУБД PostgreSQL и не дублируются предварительными `SELECT`-проверками в Python-коде. Это исключает расхождение правил при доступе из разных клиентов (API, фоновые воркеры, `psql`-импорт) и устраняет состояния гонки (`TOCTOU`) между проверкой и записью.
+
+| Зона ответственности | Уровень СУБД (`PostgreSQL 16`) | Уровень приложения (`FastAPI + psycopg 3`) |
+|---|---|---|
+| **Структурная и ссылочная целостность** | Типы данных, `NOT NULL`, `UNIQUE`, `CHECK`, составные `FOREIGN KEY` (`tasks → project_members`, `tasks → sprints`, `contracts → projects`), запрет пересечения интервалов `EXCLUDE USING gist` (`sprints`, `employee_rates`). | Не дублирует проверки уникальности и FK в Python; перехватывает `23505`, `23503`, `23514`, `23P01` и преобразует в структурированный HTTP-ответ (`409` / `422`). |
+| **Бизнес-инварианты и конечные автоматы** | Триггеры и хранимые функции с кодами `PM001`–`PM010`: граф статусов задач (`PM001`, `PM002`), состояние и ёмкость спринтов (`PM003`, `PM004`), правила договоров и актов (`PM005`, `PM008`, `PM009`), суточный лимит 24 ч и допуск к списанию (`PM006`, `PM007`), лимит 100 % аллокации по активным проектам (`PM010`). | Передаёт команды (`INSERT`/`UPDATE` или вызов `create_project`, `close_sprint`, `advance_milestone_status`, `import_tasks`) и транслирует `PM001`–`PM010` и `P0002` в единый JSON-формат `ErrorResponse`. |
+| **Конкурентный доступ и атомарность** | Строчные блокировки в триггерах (`FOR UPDATE` на `sprints` и `contracts`, `FOR SHARE` на `projects` + `FOR NO KEY UPDATE` на `users`) в фиксированном порядке для предотвращения дедлоков; выполнение многошаговых операций внутри одной транзакции. | Управляет границами транзакции «один HTTP-запрос = одна транзакция» (`get_tx` с автоматическим `ROLLBACK` при любом исключении) и выполняет повтор (`run_in_tx`, до 3 попыток) при `40001 serialization_failure`. |
+| **Права доступа и аудит** | Роль минимальных привилегий `pm_app`: запрет прямой записи в `audit_log` и `task_status_history` (пишут только триггеры `SECURITY DEFINER`), запрет `DELETE` финансовых фактов (`worklogs`, `contract_milestones`) и защита суммы/дат этапов (`017`). | Подключается исключительно под `pm_app`, пробрасывает `X-User-Id` в локальную настройку транзакции `set_config('app.user_id', ..., true)`. |
+| **Валидация транспорта, пагинация и сериализация** | Хранит и вычисляет витрины (`v_task_cards`, `v_sprint_load`, `v_contract_pnl`, `mv_project_stats`) и аналитические запросы. | Валидирует HTTP/JSON-схемы через Pydantic (`extra="forbid"`, типы, границы `limit`/`offset`), разбирает multipart CSV перед пакетной вставкой, защищает динамический `ORDER BY` белым списком колонок (`INVALID_SORT`) и формирует OpenAPI/Swagger. |

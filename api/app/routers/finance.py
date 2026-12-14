@@ -13,7 +13,17 @@ from app.db import get_tx
 from app.errors import AppError
 from app.listing import COMMON_ERROR_RESPONSES, PageParams, fetch_page, not_found, order_by_sql
 from app.schemas.common import PaginatedResponse, SortDir
-from app.schemas.finance import MilestoneAdvance, MilestoneCreate, MilestoneOut, WorklogCreate, WorklogOut
+from app.schemas.finance import (
+    EmployeeRateCreate,
+    EmployeeRateLookupOut,
+    EmployeeRateOut,
+    MilestoneAdvance,
+    MilestoneCreate,
+    MilestoneOut,
+    WorklogCreate,
+    WorklogOut,
+    WorklogUpdate,
+)
 
 router = APIRouter(tags=["finance"])
 
@@ -156,3 +166,102 @@ def advance_milestone(
     ).fetchone()
     assert row is not None
     return row
+
+
+@router.patch(
+    "/api/worklogs/{worklog_id}",
+    response_model=WorklogOut,
+    summary="Скорректировать запись учёта времени",
+    description=(
+        "Позволяет исправить часы или комментарий у списания на незавершённой задаче (`in_progress` / `review`). "
+        "Удаление трудозатрат запрещено правами роли `pm_app`; изменение часов закрытой задачи отклоняется триггером (`PM007`), "
+        "превышение суточного лимита 24 ч — триггером (`PM006`)."
+    ),
+    responses=COMMON_ERROR_RESPONSES,
+)
+def update_worklog(
+    worklog_id: int,
+    body: WorklogUpdate,
+    conn: psycopg.Connection[dict[str, Any]] = Depends(get_tx),
+) -> dict[str, Any]:
+    data = body.model_dump(exclude_unset=True)
+    if not data:
+        raise AppError(422, "EMPTY_UPDATE", "Нет полей для обновления")
+    assignments = sql.SQL(", ").join(
+        sql.SQL("{} = {}").format(sql.Identifier(c), sql.Placeholder(c)) for c in data
+    )
+    row = conn.execute(
+        sql.SQL("UPDATE worklogs SET {} WHERE worklog_id = %(_id)s RETURNING *").format(assignments),
+        {**data, "_id": worklog_id},
+    ).fetchone()
+    if row is None:
+        raise not_found("Списание часов", worklog_id)
+    return row
+
+
+def _ensure_user(conn: psycopg.Connection[dict[str, Any]], user_id: int) -> None:
+    if conn.execute("SELECT 1 FROM users WHERE user_id = %(id)s", {"id": user_id}).fetchone() is None:
+        raise not_found("Пользователь", user_id)
+
+
+@router.get(
+    "/api/users/{user_id}/rates",
+    response_model=list[EmployeeRateOut],
+    summary="История часовых ставок себестоимости сотрудника",
+    responses=COMMON_ERROR_RESPONSES,
+)
+def list_employee_rates(
+    user_id: int,
+    conn: psycopg.Connection[dict[str, Any]] = Depends(get_tx),
+) -> list[dict[str, Any]]:
+    _ensure_user(conn, user_id)
+    return conn.execute(
+        "SELECT rate_id, user_id, hourly_cost, valid_from, valid_to "
+        "FROM employee_rates WHERE user_id = %(user_id)s ORDER BY valid_from DESC",
+        {"user_id": user_id},
+    ).fetchall()
+
+
+@router.post(
+    "/api/users/{user_id}/rates",
+    status_code=201,
+    response_model=EmployeeRateOut,
+    summary="Добавить период часовой ставки себестоимости сотрудника",
+    description="Периоды ставок одного сотрудника не могут пересекаться (EXCLUDE 23P01); запись аудируется в audit_log.",
+    responses=COMMON_ERROR_RESPONSES,
+)
+def create_employee_rate(
+    user_id: int,
+    body: EmployeeRateCreate,
+    conn: psycopg.Connection[dict[str, Any]] = Depends(get_tx),
+) -> dict[str, Any]:
+    _ensure_user(conn, user_id)
+    row = conn.execute(
+        "INSERT INTO employee_rates (user_id, hourly_cost, valid_from, valid_to) "
+        "VALUES (%(user_id)s, %(hourly_cost)s, %(valid_from)s, %(valid_to)s) "
+        "RETURNING rate_id, user_id, hourly_cost, valid_from, valid_to",
+        {"user_id": user_id, **body.model_dump()},
+    ).fetchone()
+    assert row is not None
+    return row
+
+
+@router.get(
+    "/api/users/{user_id}/rate",
+    response_model=EmployeeRateLookupOut,
+    summary="Действующая часовая ставка себестоимости сотрудника на дату (employee_rate_on)",
+    responses=COMMON_ERROR_RESPONSES,
+)
+def get_employee_rate_on(
+    user_id: int,
+    on_date: date | None = Query(None, description="Дата расчёта ставки (по умолчанию CURRENT_DATE в БД)"),
+    conn: psycopg.Connection[dict[str, Any]] = Depends(get_tx),
+) -> dict[str, Any]:
+    _ensure_user(conn, user_id)
+    row = conn.execute(
+        "SELECT COALESCE(%(on_date)s::date, CURRENT_DATE) AS d, "
+        "employee_rate_on(%(user_id)s, COALESCE(%(on_date)s::date, CURRENT_DATE)) AS hourly_cost",
+        {"user_id": user_id, "on_date": on_date},
+    ).fetchone()
+    assert row is not None
+    return {"user_id": user_id, "on_date": row["d"], "hourly_cost": row["hourly_cost"]}
