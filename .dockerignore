@@ -1,0 +1,10 @@
+.git
+.orchestrator
+.env
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+.venv
+venv
+docs
+db

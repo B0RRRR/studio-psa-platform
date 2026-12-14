@@ -15,6 +15,7 @@ from app.routers.customers import router as customers_router
 from app.routers.finance import router as finance_router
 from app.routers.health import router as health_router
 from app.routers.project_setup import router as project_setup_router
+from app.routers.project_stats import router as project_stats_router
 from app.routers.projects import router as projects_router
 from app.routers.sprints import router as sprints_router
 from app.routers.task_workflow import router as task_workflow_router
@@ -36,6 +37,9 @@ REST API платформы контроля рентабельности и р�
 - `POST /api/worklogs` — списание часов; правила `PM006`/`PM007` реализованы в триггере.
 - `POST /api/milestones/{milestone_id}/advance` — переход этапа оплаты: `planned` → `invoiced` → `paid`.
 
+### Сводка mv_project_stats
+`GET /api/reports/project-stats` отдаёт снимок материализованного представления. Он обновляется после закрытия спринта (в той же транзакции), вручную через `POST /api/reports/project-stats/refresh` и периодическим сервисом (каждые `STATS_REFRESH_SEC` секунд, по умолчанию 300). Допустимая устарелость — до 5 минут; смотрите `refreshed_at` и `staleness_seconds`.
+
 ### Коллекции
 Эндпоинты-списки принимают `limit`/`offset`, `sort_by` (whitelist) и `sort_dir`, и возвращают `{items, total, limit, offset}`. `GET /api/tasks` поддерживает фильтры `project_id`, `project_code`, `status` (несколько значений), `assignee_id`, `unassigned`, `sprint_id`, `priority_max`, `overdue`, `due_from`, `due_to`, `q`.
 """
@@ -50,6 +54,7 @@ TAGS_METADATA = [
     {"name": "sprints", "description": "Спринты, загрузка и burndown"},
     {"name": "finance", "description": "Трудозатраты и этапы оплаты договора"},
     {"name": "scenarios", "description": "Бизнес-сценарии: несколько таблиц в одной транзакции"},
+    {"name": "reports", "description": "Отчёты и сводки по материализованным представлениям"},
 ]
 
 
@@ -83,6 +88,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(comments_router)
     app.include_router(sprints_router)
     app.include_router(finance_router)
+    app.include_router(project_stats_router)
     return app
 
 

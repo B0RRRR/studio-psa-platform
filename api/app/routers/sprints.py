@@ -39,7 +39,11 @@ CLOSE_DESCRIPTION = """
 - `PM004` (409) — перенос превышает ёмкость следующего спринта;
 - `P0002` (404) — спринт не найден.
 
-При любой ошибке все изменения откатываются (единая транзакция).
+После закрытия в той же транзакции обновляется сводка `mv_project_stats` (`refresh_project_stats`);
+момент обновления возвращается в поле `stats_refreshed_at`.
+
+При любой ошибке все изменения откатываются (единая транзакция), в том числе обновление сводки:
+если закрыть спринт не удалось, ничего не меняется.
 """
 
 
@@ -163,7 +167,14 @@ def close_sprint(sprint_id: int, conn: psycopg.Connection[dict[str, Any]] = Depe
         ),
         {"project_id": project["project_id"]},
     ).fetchall()
-    return {"closed_sprint_id": sprint_id, "moved_tasks": moved["moved"], "sprints": sprints}
+    refreshed = conn.execute("SELECT refresh_project_stats() AS refreshed_at").fetchone()
+    assert refreshed is not None
+    return {
+        "closed_sprint_id": sprint_id,
+        "moved_tasks": moved["moved"],
+        "sprints": sprints,
+        "stats_refreshed_at": refreshed["refreshed_at"],
+    }
 
 
 @router.get(

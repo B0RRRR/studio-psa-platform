@@ -15,11 +15,13 @@ services:
       - ./db:/db:ro
       - ./db/docker-init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      # Проверка по TCP: во время docker-entrypoint-initdb.d временный сервер слушает только сокет,
+      # поэтому проверка через сокет сообщила бы о готовности слишком рано.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
-      retries: 20
-      start_period: 10s
+      retries: 30
+      start_period: 30s
 
   api:
     build:
@@ -51,6 +53,53 @@ services:
       timeout: 3s
       retries: 5
       start_period: 5s
+
+  # Фоновое обновление материализованной сводки mv_project_stats (раз в STATS_REFRESH_SEC секунд).
+  # Запускается вместе с `docker compose up`; остановить: `docker compose stop refresher`.
+  refresher:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGPORT: 5432
+      PGDATABASE: ${PGDATABASE:-project_mgmt}
+      PGUSER: ${APP_DB_USER:-pm_app}
+      PGPASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+      STATS_REFRESH_SEC: ${STATS_REFRESH_SEC:-300}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          psql -X -q -t -c "SELECT 'mv_project_stats refreshed at ' || refresh_project_stats()" || echo "refresh failed, retry in $${STATS_REFRESH_SEC}s"
+          sleep "$${STATS_REFRESH_SEC}"
+        done
+
+  # Автотесты в отдельном контейнере (профиль test, `docker compose up` его не запускает).
+  # Запуск: `docker compose run --rm tests`. Образ собирается из tests/Dockerfile.
+  tests:
+    profiles: ["test"]
+    build:
+      context: .
+      dockerfile: tests/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${PGDATABASE:-project_mgmt}
+      DB_USER: ${APP_DB_USER:-pm_app}
+      DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+      DB_POOL_MIN_SIZE: 1
+      DB_POOL_MAX_SIZE: 4
+    volumes:
+      - ./api:/work/api:ro
+      - ./tests:/work/tests:ro
+    working_dir: /work
+    command: ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests"]
 
 volumes:
   pgdata:

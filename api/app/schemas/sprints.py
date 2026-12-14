@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -60,6 +60,9 @@ class SprintCloseOut(BaseModel):
     closed_sprint_id: int = Field(..., description="Идентификатор закрытого спринта")
     moved_tasks: int = Field(..., description="Количество перенесённых незавершённых задач")
     sprints: list[SprintOut] = Field(..., description="Все спринты проекта после закрытия, по номеру")
+    stats_refreshed_at: datetime | None = Field(
+        default=None, description="Момент обновления сводки mv_project_stats в той же транзакции"
+    )
 
 
 class BurndownPoint(BaseModel):
