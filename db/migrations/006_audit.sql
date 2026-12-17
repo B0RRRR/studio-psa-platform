@@ -29,10 +29,12 @@ DECLARE
     o jsonb := CASE WHEN TG_OP <> 'INSERT' THEN to_jsonb(OLD) END;
     n jsonb := CASE WHEN TG_OP <> 'DELETE' THEN to_jsonb(NEW) END;
 BEGIN
+-- чтобы не хранить при апдейте всю строку, раскладываем строку на пары (столбец, новое значение)
     IF TG_OP = 'UPDATE' THEN
         SELECT jsonb_object_agg(key, o -> key), jsonb_object_agg(key, value)
         INTO o, n
         FROM jsonb_each(n)
+        -- оставить только изменившиеся столбцы
         WHERE o -> key IS DISTINCT FROM value;
         IF n IS NULL THEN
             RETURN NULL; 

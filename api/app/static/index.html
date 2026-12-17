@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Studio PSA — Панель управления</title>
+  <link rel="stylesheet" href="/static/style.css?v=2" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <strong class="brand-title">Studio PSA</strong>
+        <button class="btn btn-secondary menu-toggle" aria-controls="main-nav" aria-expanded="false">Меню</button>
+      </div>
+
+      <nav aria-label="Разделы" class="nav" id="main-nav">
+        <button class="nav-item active" data-section="dashboard">
+          <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Обзор</span>
+        </button>
+        <button class="nav-item" data-section="projects">
+          <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 6V4h8l2 3h10v13H2zM2 10h20"/></svg><span>Проекты</span>
+        </button>
+        <button class="nav-item" data-section="tasks">
+          <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6l2 2 4-5M12 6h9M3 16l2 2 4-5M12 16h9"/></svg><span>Задачи</span>
+        </button>
+        <button class="nav-item" data-section="worklogs">
+          <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2"/></svg><span>Учёт часов</span>
+        </button>
+        <button class="nav-item" data-section="directory">
+          <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20a8 6 0 0 1 16 0M17 5q6 3 0 6M19 15q3 1 3 5"/></svg><span>Команда и клиенты</span>
+        </button>
+        <button class="nav-item" data-section="reports">
+          <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v18h18M8 16v-5M13 16V5M18 16V9"/></svg><span>Отчёты</span>
+        </button>
+        <button class="nav-item" data-section="audit">
+          <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v6l3 2"/></svg><span>Журнал аудита</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div id="health-pill" class="health-pill">Проверка API…</div>
+        <a href="/docs" target="_blank" class="swagger-link">Документация API ↗</a>
+      </div>
+    </aside>
+
+    <div class="main-wrap">
+      <header class="topbar">
+        <div>
+          <h1 id="page-title" class="page-title">Обзор</h1>
+        </div>
+        <div class="topbar-right">
+          <label class="user-switcher" title="Передаётся в заголовке X-User-Id для истории статусов и журнала аудита">
+            <span class="user-switcher-label">От имени</span>
+            <select id="global-user-select" class="input input-sm"></select>
+          </label>
+          <button id="btn-reload-current" class="btn btn-secondary btn-sm" title="Обновить текущую страницу">↻ Обновить</button>
+        </div>
+      </header>
+
+      <main id="app-content" class="content">
+        <div class="loading-box">Загрузка данных…</div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Модальное окно -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div id="modal-dialog" class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-title" class="modal-title"></h2>
+        <button id="modal-close" class="btn-icon" aria-label="Закрыть">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Уведомления -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="/static/app.js?v=3"></script>
+</body>
+</html>

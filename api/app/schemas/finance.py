@@ -88,6 +88,10 @@ class EmployeeRateCreate(BaseModel):
     valid_to: date | None = Field(
         default=None, description="Дата окончания действия ставки (NULL — действует бессрочно)"
     )
+    close_previous: bool = Field(
+        default=False,
+        description="Закрыть текущую бессрочную ставку днём ранее (valid_from - 1 день) в той же транзакции",
+    )
 
 
 class EmployeeRateOut(BaseModel):

@@ -26,6 +26,7 @@ GRANT UPDATE (status, loaded, rejected, error) ON import_batches TO pm_app;
 
 GRANT SELECT ON v_task_cards, v_sprint_load, mv_project_stats TO pm_app;
 
+-- для serial
 GRANT USAGE ON SEQUENCE users_user_id_seq, customers_customer_id_seq, projects_project_id_seq,
                         tasks_task_id_seq, comments_comment_id_seq, marks_mark_id_seq,
                         sprints_sprint_id_seq, import_batches_batch_id_seq

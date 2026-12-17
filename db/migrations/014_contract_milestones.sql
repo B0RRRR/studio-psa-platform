@@ -104,11 +104,11 @@ END $$;
 CREATE TRIGGER trg_contracts_amount_shrink BEFORE UPDATE OF amount ON contracts
     FOR EACH ROW EXECUTE FUNCTION contract_amount_shrink_guard();
 
+-- все правки должны попадать в аудит
 CREATE TRIGGER trg_contract_milestones_audit AFTER INSERT OR UPDATE OR DELETE ON contract_milestones
     FOR EACH ROW EXECUTE FUNCTION audit_row('milestone_id');
 
--- Атомарный переход статуса этапа оплаты.
--- Если p_new_status не задан, переводит этап на следующий шаг жизненного цикла.
+-- обновить статус
 CREATE FUNCTION advance_milestone_status(
     p_milestone_id integer,
     p_new_status   text      DEFAULT NULL,

@@ -7,7 +7,7 @@
 --   PM005 - договор возможен только у проекта с заказчиком.
 
 -- статусы задач
--- todo - in_progress - review - done;
+-- проверяет последовательность статусов, назначение и закрытие задач
 CREATE FUNCTION task_status_guard() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN

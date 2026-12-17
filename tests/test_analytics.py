@@ -201,6 +201,18 @@ def test_historical_employee_rates_and_audit(client, actor_id, make_user):
     assert c2.status_code == 201, c2.text
     assert len(client.get(f"/api/users/{uid}/rates").json()) == 2
 
+    # Смена бессрочной ставки с автоматическим закрытием предыдущего периода (close_previous=True)
+    c3 = client.post(
+        f"/api/users/{uid}/rates",
+        json={"hourly_cost": "2600.00", "valid_from": "2026-10-01", "close_previous": True},
+    )
+    assert c3.status_code == 201, c3.text
+    all_rates = client.get(f"/api/users/{uid}/rates").json()
+    assert len(all_rates) == 3
+    assert all_rates[1]["valid_to"] == "2026-09-30"
+    assert Decimal(client.get(f"/api/users/{uid}/rate", params={"on_date": "2026-09-30"}).json()["hourly_cost"]) == Decimal("2300.00")
+    assert Decimal(client.get(f"/api/users/{uid}/rate", params={"on_date": "2026-10-01"}).json()["hourly_cost"]) == Decimal("2600.00")
+
     # Журнал аудита через API зафиксировал новую ставку с текущим X-User-Id
     audit_resp = client.get(
         "/api/audit-log", params={"table_name": "employee_rates", "row_key": str(rate_id), "operation": "INSERT"}

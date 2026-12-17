@@ -236,11 +236,23 @@ def create_employee_rate(
     conn: psycopg.Connection[dict[str, Any]] = Depends(get_tx),
 ) -> dict[str, Any]:
     _ensure_user(conn, user_id)
+    if body.close_previous:
+        conn.execute(
+            "UPDATE employee_rates "
+            "SET valid_to = %(valid_from)s::date - 1 "
+            "WHERE user_id = %(user_id)s AND valid_to IS NULL AND valid_from < %(valid_from)s::date",
+            {"user_id": user_id, "valid_from": body.valid_from},
+        )
     row = conn.execute(
         "INSERT INTO employee_rates (user_id, hourly_cost, valid_from, valid_to) "
         "VALUES (%(user_id)s, %(hourly_cost)s, %(valid_from)s, %(valid_to)s) "
         "RETURNING rate_id, user_id, hourly_cost, valid_from, valid_to",
-        {"user_id": user_id, **body.model_dump()},
+        {
+            "user_id": user_id,
+            "hourly_cost": body.hourly_cost,
+            "valid_from": body.valid_from,
+            "valid_to": body.valid_to,
+        },
     ).fetchone()
     assert row is not None
     return row

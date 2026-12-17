@@ -1,0 +1,763 @@
+% !TEX program = xelatex
+\documentclass[a4paper,14pt]{extarticle}
+
+% --- Поля по ГОСТ 7.32-2017 (п. 6.1.1) ---
+\usepackage[left=30mm,right=15mm,top=20mm,bottom=20mm]{geometry}
+
+% --- Шрифты и русский язык (Times New Roman по ГОСТ 7.32-2017) ---
+\usepackage{fontspec}
+\IfFileExists{/tmp/tnr_fonts/times.ttf}{%
+  \setmainfont{times.ttf}[
+    Path=/tmp/tnr_fonts/,
+    BoldFont=timesbd.ttf,
+    ItalicFont=timesi.ttf,
+    BoldItalicFont=timesbi.ttf,
+    Ligatures=TeX
+  ]
+  \newfontfamily\cyrillicfont{times.ttf}[
+    Path=/tmp/tnr_fonts/,
+    BoldFont=timesbd.ttf,
+    ItalicFont=timesi.ttf,
+    BoldItalicFont=timesbi.ttf,
+    Script=Cyrillic,
+    Ligatures=TeX
+  ]
+  \setmonofont{times.ttf}[
+    Path=/tmp/tnr_fonts/,
+    BoldFont=timesbd.ttf,
+    ItalicFont=timesi.ttf,
+    BoldItalicFont=timesbi.ttf
+  ]
+  \newfontfamily\cyrillicfonttt{times.ttf}[
+    Path=/tmp/tnr_fonts/,
+    BoldFont=timesbd.ttf,
+    ItalicFont=timesi.ttf,
+    BoldItalicFont=timesbi.ttf,
+    Script=Cyrillic
+  ]
+}{%
+  \setmainfont{Times New Roman}[Ligatures=TeX]
+  \newfontfamily\cyrillicfont{Times New Roman}[Script=Cyrillic,Ligatures=TeX]
+  \setmonofont{Times New Roman}
+  \newfontfamily\cyrillicfonttt{Times New Roman}[Script=Cyrillic]
+}
+
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+\setotherlanguage{english}
+\gappto\captionsrussian{\renewcommand{\contentsname}{СОДЕРЖАНИЕ}}
+
+% --- Межстрочный интервал 1,5 и абзацный отступ 1,25 см ---
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{indentfirst}
+\setlength{\parindent}{12.5mm}
+\setlength{\parskip}{0pt}
+
+% --- Предотвращение переполнения строк ---
+\tolerance=2500
+\emergencystretch=20pt
+\hyphenpenalty=500
+
+% --- Таблицы и графика по ГОСТ 7.32-2017 (п. 6.5, 6.6) ---
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{caption}
+\usepackage{graphicx}
+
+\captionsetup[table]{
+  labelsep=endash,
+  justification=raggedright,
+  singlelinecheck=false,
+  font={normalsize},
+  labelfont={normalsize},
+  skip=4pt
+}
+\setlength{\LTcapwidth}{\textwidth}
+
+% --- Заголовки по ГОСТ 7.32-2017 (п. 6.2, 6.4) ---
+\usepackage{titlesec}
+
+% Разделы: с новой страницы, с абзацного отступа 12,5 мм, полужирный, без точки, без переносов
+\newcommand{\sectionbreak}{\clearpage}
+\titleformat{\section}[block]
+  {\normalfont\normalsize\bfseries\raggedright\hyphenpenalty=10000\exhyphenpenalty=10000}
+  {\makebox[12.5mm][l]{}\thesection\hspace{0.5em}}
+  {0pt}
+  {}
+\titlespacing*{\section}{0pt}{0pt}{10pt}
+
+% Подразделы: с абзацного отступа 12,5 мм, полужирный, без точки, без переносов
+\titleformat{\subsection}[block]
+  {\normalfont\normalsize\bfseries\raggedright\hyphenpenalty=10000\exhyphenpenalty=10000}
+  {\makebox[12.5mm][l]{}\thesubsection\hspace{0.5em}}
+  {0pt}
+  {}
+\titlespacing*{\subsection}{0pt}{10pt}{6pt}
+
+% Структурные элементы (РЕФЕРАТ, ВВЕДЕНИЕ, ЗАКЛЮЧЕНИЕ, ...)
+\newcommand{\goststruct}[1]{%
+  \clearpage
+  \phantomsection
+  \begin{center}
+    {\normalfont\normalsize\bfseries #1}
+  \end{center}
+  \vspace{4pt}
+  \addcontentsline{toc}{section}{#1}
+}
+
+\newcommand{\goststructnotoc}[1]{%
+  \clearpage
+  \begin{center}
+    {\normalfont\normalsize\bfseries #1}
+  \end{center}
+  \vspace{4pt}
+}
+
+% --- Содержание по ГОСТ 7.32-2017 (п. 5.4) ---
+\usepackage{tocloft}
+\renewcommand{\cfttoctitlefont}{\hfill\normalfont\normalsize\bfseries}
+\renewcommand{\cftaftertoctitle}{\hfill\mbox{}}
+\renewcommand{\contentsname}{СОДЕРЖАНИЕ}
+\setlength{\cftbeforetoctitleskip}{0pt}
+\setlength{\cftaftertoctitleskip}{8pt}
+\renewcommand{\cftsecfont}{\normalfont\normalsize}
+\renewcommand{\cftsecpagefont}{\normalfont\normalsize}
+\renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cftsubsecfont}{\normalfont\normalsize}
+\renewcommand{\cftsubsecpagefont}{\normalfont\normalsize}
+\setlength{\cftbeforesecskip}{3pt}
+\setlength{\cftbeforesubsecskip}{1pt}
+\setlength{\cftsecindent}{0pt}
+\setlength{\cftsubsecindent}{12.5mm}
+
+% --- Перечисления по ГОСТ 7.32-2017 (п. 6.4.6) ---
+\usepackage{enumitem}
+\setlist[itemize]{
+  label=–,
+  leftmargin=*,
+  labelindent=\parindent,
+  labelsep=0.5em,
+  itemsep=0pt,
+  parsep=0pt,
+  topsep=3pt
+}
+\setlist[enumerate]{
+  label=\arabic*),
+  leftmargin=*,
+  labelindent=\parindent,
+  labelsep=0.5em,
+  itemsep=0pt,
+  parsep=0pt,
+  topsep=3pt
+}
+
+% --- Ссылки (чёрный цвет по ГОСТ 7.32-2017 п. 6.1.1) ---
+\usepackage[hidelinks]{hyperref}
+
+% --- Нумерация страниц в центре снизу ---
+\pagestyle{plain}
+
+% --- Безопасный перенос внутри идентификаторов (в единой гарнитуре Times New Roman) ---
+\newcommand{\ub}{\_\allowbreak}
+\newcommand{\sbk}{/\allowbreak}
+\newcommand{\code}[1]{#1}
+
+% --- Среда для таблиц по ГОСТ с переносом ---
+\newenvironment{gosttable}[3]{%
+  \begingroup
+  \singlespacing
+  \fontsize{10.5pt}{12pt}\selectfont
+  \renewcommand{\arraystretch}{1.12}
+  \setlength{\LTleft}{0pt}
+  \setlength{\LTright}{\fill}
+  \setlength{\LTpre}{6pt}
+  \setlength{\LTpost}{6pt}
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{longtable}{#3}
+  \caption{#2}\label{#1}\\
+}{%
+  \end{longtable}
+  \endgroup
+}
+
+\begin{document}
+
+% =========================================================================
+% ТИТУЛЬНЫЙ ЛИСТ (стр. 1, номер не проставляется)
+% =========================================================================
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{singlespacing}
+\begin{center}
+  Министерство науки и высшего образования Российской Федерации\\[2pt]
+  Федеральное государственное автономное образовательное учреждение\\
+  высшего образования\\[2pt]
+  «МОСКОВСКИЙ АВИАЦИОННЫЙ ИНСТИТУТ\\
+  (НАЦИОНАЛЬНЫЙ ИССЛЕДОВАТЕЛЬСКИЙ УНИВЕРСИТЕТ)»\\[20pt]
+
+  Институт № 8 «Компьютерные науки»\\[4pt]
+  Образовательный центр Института № 8\\[68pt]
+
+  {\fontsize{16pt}{20pt}\selectfont\bfseries
+    ПОЯСНИТЕЛЬНАЯ ЗАПИСКА\\[4pt]
+    к курсовой работе по дисциплине\\[4pt]
+    «Базы данных»\\[18pt]
+  }
+  {\normalsize\bfseries
+    на тему\\[4pt]
+    «Платформа контроля рентабельности и ресурсной ёмкости\\
+    IT-студии (Studio PSA Platform)»
+  }
+\end{center}
+
+\vfill
+
+\noindent\hspace*{8.2cm}\begin{minipage}{8.3cm}
+  \raggedright
+  Выполнил:\\[2pt]
+  студент группы М8О-307БВ-24\\[2pt]
+  Устинов А.А.\\[10pt]
+  Преподаватель: Воронцов Д.А.
+\end{minipage}
+
+\vspace{38pt}
+
+\begin{center}
+  Москва 2026
+\end{center}
+\end{singlespacing}
+\end{titlepage}
+\setcounter{page}{2}
+
+% =========================================================================
+% РЕФЕРАТ (стр. 2)
+% =========================================================================
+\goststructnotoc{РЕФЕРАТ}
+
+Пояснительная записка \pageref{LastDocPage} с., 1 рис., 8 табл., 10 источн., 1 прил.
+
+\noindent PSA-ПЛАТФОРМА, РЕЛЯЦИОННАЯ БАЗА ДАННЫХ, POSTGRESQL, НОТАЦИЯ ЧЕНА, НОРМАЛИЗАЦИЯ, ОГРАНИЧЕНИЯ ЦЕЛОСТНОСТИ, ТРИГГЕР, ХРАНИМАЯ ФУНКЦИЯ, ТРАНЗАКЦИЯ, КОНКУРЕНТНЫЙ ДОСТУП, ОПТИМИЗАЦИЯ ЗАПРОСОВ, ИНДЕКС, FASTAPI, АВТОМАТИЗИРОВАННОЕ ТЕСТИРОВАНИЕ
+
+Объект разработки — информационная система управления проектами, ресурсной ёмкостью и финансовой рентабельностью IT-студии (Studio PSA Platform). Область применения — проектные IT-компании, ведущие заказную разработку по договорам и внутренние исследования.
+
+Цель работы — спроектировать и реализовать информационную систему на базе реляционной СУБД PostgreSQL 16 и серверного приложения FastAPI, обеспечивающую целостность бизнес-инвариантов на уровне БД, атомарность составных операций, корректность при конкурентном доступе, аналитическую отчётность и воспроизводимое развёртывание в Docker Compose.
+
+В ходе работы спроектирована схема БД в третьей нормальной форме (14 предметных и 3 служебные таблицы, 17 миграций), реализованы бизнес-триггеры с диагностическими кодами \code{PM001}–\code{PM010}, 8 хранимых функций, триггерный аудит, представления и материализованная сводка \code{mv\ub project\ub stats}. Разработан REST API на FastAPI с прямыми параметризованными SQL-запросами (psycopg 3) под ролью минимальных привилегий \code{pm\ub app}, встроенный веб-интерфейс и набор из 99 автотестов.
+
+Исследованы 5 сценариев конкурентного доступа и проведено профилирование на массиве свыше 100~000 задач: внедрение 7 индексов (18 МБ) ускорило точечные выборки до 19,8 раза, коррелированный запрос нагрузки — в 49,5 раза, каскадное удаление — в 204,2 раза.
+
+% =========================================================================
+% СОДЕРЖАНИЕ (стр. 3)
+% =========================================================================
+\clearpage
+\begingroup
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\tableofcontents
+\endgroup
+
+% =========================================================================
+% ПЕРЕЧЕНЬ СОКРАЩЕНИЙ И ОБОЗНАЧЕНИЙ (стр. 4)
+% =========================================================================
+\goststruct{ПЕРЕЧЕНЬ СОКРАЩЕНИЙ И ОБОЗНАЧЕНИЙ}
+
+В настоящей пояснительной записке применяются следующие сокращения и обозначения:
+
+\begin{itemize}
+  \item БД — база данных;
+  \item СУБД — система управления базами данных;
+  \item 3НФ — третья нормальная форма;
+  \item ФЗ — функциональная зависимость;
+  \item API (Application Programming Interface) — программный интерфейс приложения;
+  \item CRUD (Create, Read, Update, Delete) — операции создания, чтения, обновления и удаления записей;
+  \item CSV (Comma-Separated Values) — текстовый формат табличных данных;
+  \item CTE (Common Table Expression) — обобщённое табличное выражение (\code{WITH});
+  \item FK (Foreign Key) — внешний ключ;
+  \item HTTP (Hypertext Transfer Protocol) — протокол передачи гипертекста;
+  \item JSON (JavaScript Object Notation) — формат обмена структурированными данными;
+  \item OLTP (Online Transaction Processing) — оперативная обработка транзакций;
+  \item P\&L (Profit and Loss) — отчёт о прибылях и убытках;
+  \item PK (Primary Key) — первичный ключ;
+  \item PSA (Professional Services Automation) — автоматизация проектных и сервисных компаний;
+  \item REST (Representational State Transfer) — стиль построения веб-интерфейсов;
+  \item SQL (Structured Query Language) — язык структурированных запросов;
+  \item TOCTOU (Time-of-Check to Time-of-Use) — гонка между проверкой и изменением данных;
+  \item UI (User Interface) — пользовательский интерфейс.
+\end{itemize}
+
+% =========================================================================
+% ВВЕДЕНИЕ (стр. 5 — начало основного текста)
+% =========================================================================
+\goststruct{ВВЕДЕНИЕ}
+
+Деятельность проектной IT-студии, совмещающей разработку по договорам с заказчиками и внутренние исследовательские проекты, требует единого контроля операционного планирования (проекты, спринты, задачи), ресурсной ёмкости (аллокация команды и учёт рабочего времени) и экономики договоров (себестоимость часов по историческим ставкам, этапы оплаты, маржинальность). Разрозненные трекеры и таблицы приводят к рассогласованию данных, перегрузке сотрудников и позднему выявлению убыточных проектов.
+
+Целью курсовой работы является разработка информационной системы Studio PSA Platform на основе реляционной СУБД PostgreSQL 16 [1] и сервера FastAPI [2], обеспечивающей защиту бизнес-инвариантов в БД, управленческую аналитику и устойчивость к конкурентному доступу. Для достижения цели решены следующие задачи:
+\begin{enumerate}
+  \item спроектирована и обоснована нормализованная модель данных (3НФ) с эволюционными миграциями;
+  \item реализована серверная логика БД: ограничения, триггеры, хранимые функции, представления, материализованная витрина и аудит;
+  \item разработан REST API без ORM под ролью минимальных привилегий, с OpenAPI и веб-интерфейсом;
+  \item обеспечена атомарность транзакций и защита от состояний гонки;
+  \item выполнено исследование производительности на 100~000+ задачах и проведено автоматизированное тестирование в Docker Compose.
+\end{enumerate}
+
+Пояснительная записка оформлена по ГОСТ 7.32–2017 [10]. Проект выполнен командой из двух человек; в индивидуальную зону ответственности автора (архитектор БД и аналитического контура) входят схема и 17 миграций PostgreSQL, триггеры, функции, сиды, 10 запросов и 4 отчёта, исследование производительности, базовый каркас API, эндпоинты аналитики, отчётов, импорта CSV и аудита, а также автотесты аналитики, конкурентности и импорта.
+
+% =========================================================================
+% РАЗДЕЛ 1. ПРОЕКТИРОВАНИЕ И ОБОСНОВАНИЕ МОДЕЛИ ДАННЫХ
+% =========================================================================
+\section{Проектирование и обоснование модели данных}
+
+\subsection{Выбор методики моделирования и нормализация до 3НФ}
+
+Для операционной PSA-платформы выбрана классическая реляционная методика (ER-моделирование с нормализацией базовых отношений до 3НФ [3, 4] и контролируемой денормализацией производных витрин). Выбор продиктован OLTP-характером нагрузки и строгими транзакционными инвариантами: каждый факт хранится в одном месте и декларативно защищается составными внешними ключами и строчными блокировками.
+
+Методики Data Vault и Anchor Modeling не применялись, поскольку разбиение операционных сущностей на хабы, линки и сателлиты резко усложнило бы синхронные проверки триггерами и увеличило число соединений в коротких запросах. Требуемая бизнесом историзация реализована естественными таблицами в 3НФ: интервалы ставок (\code{employee\ub rates}), переходы статусов (\code{task\ub status\ub history}) и журнал аудита (\code{audit\ub log}). Схема «звезда» не использована как основная из-за слабой пригодности для конкурентной записи; вместо неё аналитический слой вынесен в представления и материализованную сводку.
+
+Схема содержит 14 содержательных предметных таблиц (при требовании ТЗ не менее 8), 3 служебные таблицы (\code{audit\ub log}, \code{import\ub batches}, \code{import\ub task\ub rows}) и таблицу версий миграций \code{schema\ub migrations}. Реализованы все типы связей: 1:1 (\code{projects} и \code{contracts}), 1:M (\code{customers} к \code{projects}, \code{contracts} к \code{contract\ub milestones}, \code{users} к \code{employee\ub rates}, \code{projects} к \code{sprints} и \code{tasks}, \code{tasks} к \code{worklogs}, \code{comments} и \code{task\ub status\ub history}) и M:N (\code{project\ub members} и \code{marks\ub tasks}). ER-диаграмма модели данных в нотации Чена приведена в приложении А (рисунок А.1), а основные отношения и функциональные зависимости — в таблице~\ref{tab:entities}.
+
+\begin{gosttable}{tab:entities}{Основные предметные таблицы и функциональные зависимости}{|p{3.2cm}|p{3.0cm}|p{9.2cm}|}
+\hline
+\centering Таблица & \centering Ключ (PK / UK) & \centering\arraybackslash Функциональная зависимость и назначение \\
+\hline
+\endfirsthead
+\multicolumn{3}{l}{Продолжение таблицы~\thetable}\\
+\hline
+\centering Таблица & \centering Ключ (PK / UK) & \centering\arraybackslash Функциональная зависимость и назначение \\
+\hline
+\endhead
+\hline
+\endfoot
+\code{users} & \code{user\ub id} / \code{email} & \code{user\ub id} → \code{full\ub name, email, created\ub at}. Сотрудники студии \\
+\hline
+\code{customers} & \code{customer\ub id} / \code{name} & \code{customer\ub id} → \code{name, contact\ub name, email}. Заказчики проектов \\
+\hline
+\code{projects} & \code{project\ub id} / \code{code}, \code{name} & \code{project\ub id} → \code{name, code, owner\ub id, customer\ub id, status, start\ub date, end\ub date} (\code{customer\ub id IS NULL} — R\&D) \\
+\hline
+\code{project\ub members} & \code{(project\ub id, user\ub id)} & \code{(project\ub id, user\ub id)} → \code{role, joined\ub at, allocation\ub pct} (5..100~\%) \\
+\hline
+\code{contracts} & \code{project\ub id} / \code{number} & \code{project\ub id} → \code{customer\ub id, number, signed\ub on, amount, budget\ub hours} \\
+\hline
+\code{contract\ub milestones} & \code{milestone\ub id} & \code{milestone\ub id} → \code{project\ub id, title, amount, due\ub date, status, invoiced\ub at, paid\ub at} \\
+\hline
+\code{employee\ub rates} & \code{rate\ub id} & \code{rate\ub id} → \code{user\ub id, hourly\ub cost, valid\ub from, valid\ub to}. Ставки себестоимости \\
+\hline
+\code{sprints} & \code{sprint\ub id} / \code{(project\ub id, number)} & \code{sprint\ub id} → \code{project\ub id, number, goal, start\ub date, end\ub date, capacity\ub hours, status} \\
+\hline
+\code{tasks} & \code{task\ub id} / \code{(project\ub id, title)} & \code{task\ub id} → \code{project\ub id, assignee\ub id, sprint\ub id, title, status, priority, estimate\ub hours, due\ub date, completed\ub at} \\
+\hline
+\code{worklogs} & \code{worklog\ub id} / \code{(task\ub id, user\ub id, work\ub date)} & \code{worklog\ub id} → \code{task\ub id, user\ub id, work\ub date, hours, note, created\ub at}. Учёт часов \\
+\hline
+\code{comments} & \code{comment\ub id} & \code{comment\ub id} → \code{task\ub id, author\ub id, body, created\ub at}. Комментарии \\
+\hline
+\code{task\ub status\ub history} & \code{history\ub id} & \code{history\ub id} → \code{task\ub id, old\ub status, new\ub status, changed\ub at, changed\ub by} \\
+\hline
+\code{marks}, \code{marks\ub tasks} & \code{mark\ub id}; \code{(mark\ub id, task\ub id)} & Справочник меток (\code{name, color}) и привязка к задачам \\
+\hline
+\end{gosttable}
+
+Все базовые отношения приведены к 3НФ (нет повторяющихся групп, частичных и транзитивных зависимостей). Допущены две обоснованные денормализации:
+\begin{enumerate}
+  \item \code{contracts.customer\ub id} намеренно дублирует \code{projects.customer\ub id} ради составного внешнего ключа \code{(project\ub id, customer\ub id)} с \code{ON UPDATE CASCADE}, декларативно гарантирующего совпадение заказчика договора и проекта и запрет перевода контрактного проекта во внутренний;
+  \item материализованное представление \code{mv\ub project\ub stats} хранит предвычисленные агрегаты проектов и среднего цикла задач для быстрого чтения сводки.
+\end{enumerate}
+
+Схема развивается 17 последовательными миграциями (\code{001\ub base\ub schema.sql}–\code{017\ub allocation\ub race\ub and\ub facts.sql}), обеспечивающими эволюционное изменение структуры БД с сохранением ранее внесённых данных.
+
+\subsection{Ссылочная целостность, бизнес-ограничения и серверная логика}
+
+Для внешних ключей выбраны обоснованные действия \code{ON DELETE} и \code{ON UPDATE} (таблица~\ref{tab:fk}): финансовые факты, владение проектами и авторство комментариев защищены через \code{RESTRICT}, а удаление участника или спринта обнуляет лишь целевой столбец задачи, сохраняя её в бэклоге.
+
+\begin{gosttable}{tab:fk}{Обоснование ссылочных действий ON DELETE и ON UPDATE}{|p{4.7cm}|p{3.4cm}|p{7.3cm}|}
+\hline
+\centering Внешний ключ & \centering Действие & \centering\arraybackslash Бизнес-обоснование \\
+\hline
+\endfirsthead
+\multicolumn{3}{l}{Продолжение таблицы~\thetable}\\
+\hline
+\centering Внешний ключ & \centering Действие & \centering\arraybackslash Бизнес-обоснование \\
+\hline
+\endhead
+\hline
+\endfoot
+\code{projects.owner\ub id} → \code{users}; \code{projects.customer\ub id} → \code{customers} & \code{ON DELETE RESTRICT} & Запрет удаления владельца или заказчика при наличии проектов \\
+\hline
+\code{contracts.(project\ub id, customer\ub id)} → \code{projects} & \code{ON DELETE RESTRICT}, \code{ON UPDATE CASCADE} & Запрет удаления проекта с договором; синхронная смена заказчика \\
+\hline
+\code{contract\ub milestones.project\ub id} → \code{contracts} & \code{ON DELETE RESTRICT} & Нельзя удалить договор при наличии этапов оплаты \\
+\hline
+\code{worklogs.user\ub id}, \code{comments.author\ub id} → \code{users} & \code{ON DELETE RESTRICT} & Сохранение фактов себестоимости часов и авторства комментариев \\
+\hline
+\code{tasks.(project\ub id, assignee\ub id)} → \code{project\ub members} & \code{ON DELETE SET NULL (assignee\ub id)} & При исключении участника задачи сохраняются без исполнителя \\
+\hline
+\code{tasks.(sprint\ub id, project\ub id)} → \code{sprints} & \code{ON DELETE SET NULL (sprint\ub id)} & При удалении спринта задачи возвращаются в бэклог \\
+\hline
+\code{employee\ub rates.user\ub id} → \code{users}; \code{project\ub members} → \code{projects} & \code{ON DELETE CASCADE} & Зависимые записи удаляются вместе с родительской сущностью \\
+\hline
+\end{gosttable}
+
+Помимо \code{NOT NULL}, \code{UNIQUE} и \code{CHECK}, на стороне PostgreSQL реализованы нетривиальные ограничения: \code{EXCLUDE USING gist} (расширение \code{btree\ub gist}) запрещает пересечение дат спринтов проекта и периодов ставок сотрудника (код \code{23P01}); частичный индекс \code{uq\ub sprints\ub one\ub active} допускает не более одного активного спринта на проект; составные FK связывают задачи строго с участниками и спринтами своего проекта; бизнес-триггеры проверяют сложные инварианты с кодами \code{PM001}–\code{PM010} (таблица~\ref{tab:pmcodes}).
+
+\begin{gosttable}{tab:pmcodes}{Коды бизнес-ошибок СУБД и их отображение в HTTP API}{|p{1.8cm}|p{1.6cm}|p{12.0cm}|}
+\hline
+\centering Код БД & \centering HTTP & \centering\arraybackslash Проверяемое бизнес-правило и источник \\
+\hline
+\endfirsthead
+\multicolumn{3}{l}{Продолжение таблицы~\thetable}\\
+\hline
+\centering Код БД & \centering HTTP & \centering\arraybackslash Проверяемое бизнес-правило и источник \\
+\hline
+\endhead
+\hline
+\endfoot
+\code{PM001} & 409 & Недопустимый переход в графе статусов задачи (\code{todo} → \code{in\ub progress} → \code{review} → \code{done} и разрешённые возвраты) \\
+\hline
+\code{PM002} & 422 & Запрет перевода задачи в работу без исполнителя \\
+\hline
+\code{PM003} & 409 & Планирование в закрытый спринт или закрытие неактивного спринта \\
+\hline
+\code{PM004} & 409 & Превышение ёмкости спринта (\code{SUM(estimate\ub hours) > capacity\ub hours}) \\
+\hline
+\code{PM005} & 422 & Попытка создать договор у внутреннего проекта без заказчика \\
+\hline
+\code{PM006} & 409 & Превышение суточного лимита списания 24 ч на сотрудника \\
+\hline
+\code{PM007} & 422 & Списание часов на задачу не в \code{in\ub progress}/\code{review}, не участником или вне допустимого интервала дат \\
+\hline
+\code{PM008} & 409 & Сумма этапов оплаты превышает сумму договора (\code{contracts.amount}) \\
+\hline
+\code{PM009} & 409 & Недопустимый переход этапа оплаты (только \code{planned} → \code{invoiced} → \code{paid}) \\
+\hline
+\code{PM010} & 409 & Суммарная аллокация сотрудника по активным проектам превышает 100~\% \\
+\hline
+\end{gosttable}
+
+Серверная логика включает 8 хранимых функций (\code{create\ub project}, \code{close\ub sprint}, \code{sprint\ub burndown}, \code{employee\ub rate\ub on}, \code{advance\ub milestone\ub status}, \code{import\ub tasks}, \code{refresh\ub project\ub stats}, \code{app\ub user\ub id}) и триггерный аудит \code{audit\ub row()} с атрибутом \code{SECURITY DEFINER}, фиксирующий тип операции, время, ключ, автора из \code{app.user\ub id} и снимки \code{old\ub data}/\code{new\ub data} (\code{jsonb}) по 8 таблицам (\code{projects}, \code{project\ub members}, \code{tasks}, \code{sprints}, \code{contracts}, \code{contract\ub milestones}, \code{employee\ub rates}, \code{worklogs}).
+
+% =========================================================================
+% РАЗДЕЛ 2. АРХИТЕКТУРА ПРОГРАММНОГО КОМПЛЕКСА И ИНТЕГРАЦИЯ С СУБД
+% =========================================================================
+\section{Архитектура программного комплекса и интеграция с СУБД}
+
+\subsection{Технологический стек и распределение бизнес-логики}
+
+Система построена по принципу Database-Centric Architecture: инварианты предметной области обеспечиваются PostgreSQL 16, а прикладной слой на Python 3.12 и FastAPI [2] использует драйвер psycopg 3 [5] без ORM, отправляя явный параметризованный SQL через пул соединений \code{psycopg\ub pool}. В контейнер \code{api} также встроены OpenAPI/Swagger (\code{/docs}) и одностраничный веб-интерфейс (\code{/}). Разделение ответственности (таблица~\ref{tab:boundaries}) исключает дублирование проверок и гонки TOCTOU при работе разных клиентов.
+
+\begin{gosttable}{tab:boundaries}{Распределение ответственности между СУБД и приложением}{|p{3.2cm}|p{6.2cm}|p{6.0cm}|}
+\hline
+\centering Контур & \centering PostgreSQL 16 & \centering\arraybackslash FastAPI + psycopg 3 \\
+\hline
+\endfirsthead
+\multicolumn{3}{l}{Продолжение таблицы~\thetable}\\
+\hline
+\centering Контур & \centering PostgreSQL 16 & \centering\arraybackslash FastAPI + psycopg 3 \\
+\hline
+\endhead
+\hline
+\endfoot
+Целостность данных & Типы, \code{UNIQUE}, \code{CHECK}, составные FK, \code{EXCLUDE USING gist} & Не дублирует проверки в Python; маппинг \code{23505}, \code{23503}, \code{23514}, \code{23P01} в HTTP 409/422 \\
+\hline
+Бизнес-правила & Триггеры \code{PM001}–\code{PM010}, функции \code{create\ub project}, \code{close\ub sprint}, \code{import\ub tasks} & Валидация Pydantic (\code{extra="forbid"}), вызов операций БД и возврат \code{ErrorResponse} \\
+\hline
+Транзакции и гонки & Строчные блокировки (\code{FOR UPDATE}, \code{FOR SHARE}, \code{FOR NO KEY UPDATE}) & Зависимость \code{get\ub tx} («запрос = транзакция») и \code{run\ub in\ub tx} с retry при \code{40001} \\
+\hline
+Права и аудит & Роль \code{pm\ub app}, триггеры \code{SECURITY DEFINER}, защита финансовых фактов & Подключение под \code{pm\ub app}, передача \code{X-User-Id} в \code{app.user\ub id} \\
+\hline
+Аналитика и коллекции & Представления \code{v\ub task\ub cards}, \code{v\ub sprint\ub load}, \code{v\ub contract\ub pnl}, \code{mv\ub project\ub stats} & Пагинация \code{limit}/\code{offset}, whitelist-сортировка \code{ORDER BY}, UI и Swagger \\
+\hline
+\end{gosttable}
+
+\subsection{Безопасность, роль минимальных привилегий и производные данные}
+
+Приложение подключается к БД строго под выделенной ролью \code{pm\ub app} (миграции \code{010} и \code{017}). Пароли не хранятся в исходном коде и истории Git: они передаются через переменные окружения (\code{APP\ub DB\ub PASSWORD}, \code{PGPASSWORD}), файл \code{.env} исключён через \code{.gitignore}, а \code{.env.example} содержит пустые шаблоны.
+
+Матрица прав \code{pm\ub app} следует принципу минимальных привилегий:
+\begin{itemize}
+  \item право \code{CREATE} в схеме \code{public} отозвано — приложение не может менять DDL;
+  \item на \code{audit\ub log} и \code{task\ub status\ub history} выдан только \code{SELECT}, запись выполняют триггеры \code{SECURITY DEFINER};
+  \item для финансовых фактов (\code{worklogs}, \code{contract\ub milestones}) в миграции \code{017} отозван \code{DELETE}, а \code{UPDATE} на \code{contract\ub milestones} ограничен столбцами \code{(status, invoiced\ub at, paid\ub at)};
+  \item автор изменений из заголовка \code{X-User-Id} записывается локально на транзакцию через \code{set\ub config('app.user\ub id', ..., true)}, что исключает утечку контекста в пуле соединений.
+\end{itemize}
+
+Производная материализованная витрина \code{mv\ub project\ub stats} пересчитывается функцией \code{refresh\ub project\ub stats()} (\code{SECURITY DEFINER}) командой \code{REFRESH MATERIALIZED VIEW CONCURRENTLY} по уникальному индексу \code{uq\ub mv\ub project\ub stats} без блокировки читателей. Обновление происходит в транзакции закрытия спринта, вручную через \code{POST /api/reports/project-stats/refresh} и фоновым Docker-сервисом \code{refresher} каждые \code{STATS\ub REFRESH\ub SEC} секунд (по умолчанию 300 с). Возраст снимка контролируется полями \code{refreshed\ub at} и \code{staleness\ub seconds}; в бизнес-ограничениях витрина не используется, поэтому задержка до 5 минут допустима.
+
+% =========================================================================
+% РАЗДЕЛ 3. РЕАЛИЗАЦИЯ БИЗНЕС-СЦЕНАРИЕВ И АНАЛИТИЧЕСКОГО КОНТУРА
+% =========================================================================
+\section{Реализация бизнес-сценариев и аналитического контура}
+
+\subsection{Сквозные бизнес-сценарии и CRUD с фильтрацией}
+
+В API реализован CRUD для основных сущностей (\code{users}, \code{customers}, \code{projects}, \code{project\ub members}, \code{tasks}, \code{comments}, \code{sprints}, \code{worklogs}, \code{contract\ub milestones}, \code{employee\ub rates}). Общий слой \code{api/app/listing.py} обеспечивает пагинацию (\code{limit} 1..100, \code{offset}), whitelist-сортировку с \code{tiebreak} по первичному ключу и параметризованную фильтрацию (11 фильтров в \code{GET /api/tasks}). Идентификаторы SQL формируются через \code{psycopg.sql.Identifier}, а ошибки БД транслируются \code{api/app/errors.py} в единый формат \code{\{code, detail, hint, constraint\}}.
+
+Реализовано шесть завершённых пользовательских бизнес-сценариев:
+\begin{enumerate}
+  \item \code{POST /api/projects/full} — вызов \code{create\ub project}: атомарно создаёт проект, руководителя и команду в \code{project\ub members}, а также договор в \code{contracts};
+  \item \code{POST /api/sprints/\{id\}/close} — вызов \code{close\ub sprint}: закрывает активный спринт, активирует следующий, переносит незавершённые задачи с проверкой ёмкости и обновляет \code{mv\ub project\ub stats};
+  \item \code{POST /api/tasks/\{id\}/transition} — смена статуса в \code{tasks} (с проверкой \code{PM001}/\code{PM002} и записью в \code{task\ub status\ub history}) и добавление комментария в \code{comments} одной транзакцией;
+  \item \code{POST /api/worklogs}, \code{PATCH /api/worklogs/\{id\}} — списание и корректировка часов с контролем статуса задачи, членства, даты (\code{PM007}) и суточного лимита 24 ч (\code{PM006});
+  \item \code{POST /api/milestones/\{id\}/advance} — вызов \code{advance\ub milestone\ub status} для перехода этапа оплаты \code{planned} → \code{invoiced} → \code{paid};
+  \item \code{POST /api/imports/tasks} — пакетная загрузка CSV в \code{import\ub batches} и \code{import\ub task\ub rows} с вызовом \code{import\ub tasks(batch\ub id)}: корректные строки вставляются в \code{tasks}, а ошибки отклонённых сохраняются построчно без отката валидных строк.
+\end{enumerate}
+
+Для удобной демонстрации и работы поверх REST API добавлен лёгкий веб-интерфейс (\code{api/app/static/}), объединяющий дашборд, проекты (с командой, спринтами, SVG-диаграммой burndown и этапами оплаты), задачи, импорт CSV, учёт часов, справочники, 4 отчёта и просмотр журнала аудита.
+
+\subsection{Операционные запросы и комплексные аналитические отчёты}
+
+Аналитический контур включает 10 операционных запросов (\code{db/queries/queries.sql}, \code{/api/analytics/*}), 4 комплексных отчёта (\code{db/queries/reports.sql}, \code{/api/reports/*}), три представления (\code{v\ub task\ub cards}, \code{v\ub sprint\ub load}, \code{v\ub contract\ub pnl}) и \code{mv\ub project\ub stats}. В совокупности применены многотабличные \code{JOIN} и \code{LEFT JOIN}, агрегаты с \code{GROUP BY}, \code{HAVING} и \code{FILTER}, коррелированные подзапросы, \code{EXISTS}/\code{NOT EXISTS}, многоступенчатые CTE (\code{WITH}) и оконные функции (\code{LAG}, \code{AVG OVER}, \code{SUM OVER}, \code{RANK}, \code{PERCENTILE\ub CONT}).
+
+Операционные запросы формируют доску активного спринта, эскалацию приоритетных задач, перечень перегруженных сотрудников (>~40 ч), исполнителей с просрочками (\code{EXISTS}), проекты без тестировщика (\code{NOT EXISTS}), участников без задач, скорость по закрытым спринтам, медиану и p85 цикла задач, рейтинг вклада за 30 дней и активность участников.
+
+Четыре комплексных отчёта обеспечивают управленческую отчётность:
+\begin{itemize}
+  \item Отчёт 1 (\code{/api/reports/risks}) — риски срыва сроков действующих проектов и определение узкого места;
+  \item Отчёт 2 (\code{/api/reports/contracts-plan-fact}) — план/факт бюджета часов по договорам, точность оценок и прогноз даты завершения;
+  \item Отчёт 3 (\code{/api/reports/contracts-pnl}) и \code{v\ub contract\ub pnl} — P\&L и маржинальность договоров с расчётом себестоимости по исторической ставке \code{employee\ub rate\ub on(user\ub id, work\ub date)};
+  \item Отчёт 4 (\code{/api/reports/utilization}) — утилизация и свободная ёмкость сотрудников (коммерческие и внутренние часы, доля и ранги).
+\end{itemize}
+
+Для автоматизированной сверки подготовлен контрольный набор данных (\code{SEED\ub DEMO=0}, дата \code{2026-11-14}) со сменой ставок сотрудников внутри года (например, сотрудник 3: 1~800 → 2~200~руб./ч; сотрудник 10: 2~400 → 2~800~руб./ч). Эталонные показатели Отчёта 3 и витрины \code{v\ub contract\ub pnl} представлены в таблице~\ref{tab:pnl}.
+
+\begin{gosttable}{tab:pnl}{Эталонные значения отчёта P\&L на контрольном наборе (2026-11-14)}{|p{1.2cm}|p{2.0cm}|p{1.9cm}|p{1.3cm}|p{1.9cm}|p{2.1cm}|p{1.4cm}|p{2.3cm}|}
+\hline
+\centering Код & \centering Сумма, руб. & \centering Оплачено, руб. & \centering Факт, ч & \centering Себест., руб. & \centering Прибыль, руб. & \centering Маржа, \% & \centering\arraybackslash Вердикт \\
+\hline
+\endfirsthead
+\multicolumn{8}{l}{Продолжение таблицы~\thetable}\\
+\hline
+\centering Код & \centering Сумма, руб. & \centering Оплачено, руб. & \centering Факт, ч & \centering Себест., руб. & \centering Прибыль, руб. & \centering Маржа, \% & \centering\arraybackslash Вердикт \\
+\hline
+\endhead
+\hline
+\endfoot
+\code{SHOP} & \raggedleft 2~100~000 & \raggedleft 700~000 & \raggedleft 201,0 & \raggedleft 462~800 & \raggedleft 1~494~406 & \raggedleft 71,2 & прибыльный \\
+\hline
+\code{COR} & \raggedleft 450~000 & \raggedleft 450~000 & \raggedleft 52,5 & \raggedleft 93~300 & \raggedleft 356~700 & \raggedleft 79,3 & прибыльный \\
+\hline
+\code{MOB} & \raggedleft 1~800~000 & \raggedleft 600~000 & \raggedleft 54,0 & \raggedleft 107~300 & \raggedleft 1~581~065 & \raggedleft 87,8 & прибыльный \\
+\hline
+\code{BOT} & \raggedleft 600~000 & \raggedleft 0 & \raggedleft 0,0 & \raggedleft 0 & \raggedleft 600~000 & \raggedleft 100,0 & нет списаний \\
+\hline
+\code{CRM} & \raggedleft 2~400~000 & \raggedleft 0 & \raggedleft 0,0 & \raggedleft 0 & \raggedleft 2~400~000 & \raggedleft 100,0 & нет списаний \\
+\hline
+\end{gosttable}
+
+% =========================================================================
+% РАЗДЕЛ 4. УПРАВЛЕНИЕ ТРАНЗАКЦИЯМИ И КОНКУРЕНТНЫЙ ДОСТУП
+% =========================================================================
+\section{Управление транзакциями и конкурентный доступ}
+
+\subsection{Атомарность составных операций и откат при ошибках}
+
+Все запросы API выполняются по схеме «один HTTP-запрос — одна транзакция» через зависимость \code{get\ub tx} (\code{api/app/db.py}). При любом исключении \code{conn.transaction()} выполняет полный \code{ROLLBACK}, не оставляя частичных записей. Проверенные точки отказа приведены в таблице~\ref{tab:tx}: для каждой пары «успех / отказ» подтверждается точное совпадение счётчиков строк в \code{projects}, \code{project\ub members}, \code{contracts}, \code{comments}, \code{task\ub status\ub history} и \code{audit\ub log} до и после ошибочного запроса.
+
+\begin{gosttable}{tab:tx}{Проверенные сценарии атомарности и отката составных операций}{|p{4.6cm}|p{5.4cm}|p{5.4cm}|}
+\hline
+\centering Составная операция & \centering Записано до точки отказа & \centering\arraybackslash Ошибка, вызывающая откат \\
+\hline
+\endfirsthead
+\multicolumn{3}{l}{Продолжение таблицы~\thetable}\\
+\hline
+\centering Составная операция & \centering Записано до точки отказа & \centering\arraybackslash Ошибка, вызывающая откат \\
+\hline
+\endhead
+\hline
+\endfoot
+\code{POST /api/projects/full} & Проект, руководитель и первый участник & Несуществующий второй участник (\code{23503}) \\
+\hline
+\code{POST /api/projects/full} & Проект и вся команда & Дубликат номера договора (\code{23505}) \\
+\hline
+\code{POST /api/tasks/\{id\}/transition} & Новый статус и запись истории & Комментарий из одних пробелов (\code{23514}) \\
+\hline
+\code{POST /api/tasks/\{id\}/transition} & Новый статус и запись истории & Несуществующий автор комментария (\code{23503}) \\
+\hline
+\code{POST /api/sprints/\{id\}/close} & Статусы спринтов, перенос первой задачи & Переполнение следующего спринта (\code{PM004}) \\
+\hline
+\end{gosttable}
+
+\subsection{Анализ аномалий и защита от состояний гонки}
+
+На уровне изоляции \code{READ COMMITTED} в PostgreSQL [6] параллельные транзакции при проверке многострочных сумм в триггерах подвержены аномалии нарушения инварианта (write skew): обе транзакции читают прежнюю сумму, проходят проверку и фиксируются, нарушая лимит.
+
+В проекте смоделированы и устранены пять сценариев гонок (стенд \code{db/demo/concurrency.sh} и модуль \code{tests/test\ub concurrency.py}):
+\begin{enumerate}
+  \item ёмкость спринта (\code{PM004}): два менеджера одновременно планируют задачи сверх \code{capacity\ub hours}. Триггер на \code{tasks} выполняет \code{SELECT ... FROM sprints WHERE sprint\ub id = NEW.sprint\ub id FOR UPDATE}, сериализуя планирование внутри спринта;
+  \item сумма этапов оплаты (\code{PM008}): параллельное добавление этапов сверх \code{contracts.amount}. Триггер захватывает \code{FOR UPDATE} на родительской строке \code{contracts};
+  \item лимит 100~\% аллокации (\code{PM010}): параллельное назначение сотрудника в два активных проекта (60~\% + 60~\%). Триггер \code{member\ub allocation\ub guard()} блокирует строку \code{users} через \code{FOR NO KEY UPDATE};
+  \item кросс-табличная гонка «добавление участника в \code{planned}-проект + одновременная активация проекта» (\code{PM010}): на \code{READ COMMITTED} вставка в \code{project\ub members} видела статус \code{planned} и пропускала проверку 100~\%. В миграции \code{017} введён единый порядок блокировок \code{projects} → \code{users}: триггер на \code{project\ub members} берёт \code{FOR SHARE} на строку \code{projects}, затем \code{FOR NO KEY UPDATE} на \code{users}, а триггер активации проекта (уже держащий блокировку строки \code{projects}) блокирует участников в порядке \code{ORDER BY user\ub id FOR NO KEY UPDATE}. Фиксированный порядок гарантирует отсутствие взаимных блокировок (deadlock);
+  \item уровень изоляции \code{SERIALIZABLE} [6, 7]: проверена детекция конфликтов сериализации (\code{SQLSTATE 40001}) и автоматический повтор транзакции функцией \code{run\ub in\ub tx} (до 3 попыток).
+\end{enumerate}
+
+Независимо от порядка прихода параллельных запросов ровно одна операция завершается успешно, а вторая получает HTTP 409 с диагностическим кодом (\code{PM004}, \code{PM008} или \code{PM010}).
+
+% =========================================================================
+% РАЗДЕЛ 5. ИССЛЕДОВАНИЕ ПРОИЗВОДИТЕЛЬНОСТИ И ОПТИМИЗАЦИЯ ЗАПРОСОВ
+% =========================================================================
+\section{Исследование производительности и оптимизация запросов}
+
+\subsection{Методика измерений и индексы миграции 011}
+
+Для профилирования сформирован масштабируемый набор данных (\code{db/perf/load\ub data.sql}): 100~045 задач, 200~031 комментарий, 326~845 записей истории статусов, 136~375 трудозатрат, 4~016 интервалов ставок и 1~509 этапов оплаты. Замеры выполнены скриптом \code{db/perf/bench.py} через \code{EXPLAIN (ANALYZE, BUFFERS)} до и после миграции \code{011\ub indexes.sql} (медиана 5 прогонов после прогрева; запись тестировалась в \code{BEGIN ... ROLLBACK}).
+
+В миграцию \code{011\ub indexes.sql} включены семь B-tree индексов (18 МБ): частичный \code{ix\ub tasks\ub sprint (sprint\ub id) WHERE sprint\ub id IS NOT NULL}, \code{ix\ub tasks\ub project\ub assignee (project\ub id, assignee\ub id)}, \code{ix\ub comments\ub task (task\ub id)}, \code{ix\ub comments\ub author (author\ub id)}, \code{ix\ub history\ub task (task\ub id, changed\ub at)}, \code{ix\ub marks\ub tasks\ub task (task\ub id)} и \code{ix\ub members\ub user (user\ub id)}. Отдельный индекс \code{tasks(project\ub id)} не нужен, так как работает префикс \code{uq\ub tasks\ub project\ub title}.
+
+\subsection{Сравнительный анализ планов выполнения и компромисс на записи}
+
+Результаты замеров восьми запросов чтения (\code{Q1}–\code{Q8}) и четырёх операций записи (\code{W1}–\code{W4}) сведены в таблицу~\ref{tab:perf}.
+
+\begin{gosttable}{tab:perf}{Сравнение времени выполнения и прочитанных блоков до и после миграции 011}{|p{0.8cm}|p{5.8cm}|p{1.4cm}|p{1.4cm}|p{1.1cm}|p{1.9cm}|p{1.9cm}|}
+\hline
+\centering Код & \centering Операция & \centering До, мс & \centering После, мс & \centering Уск., × & \centering Блоков до & \centering\arraybackslash Блоков после \\
+\hline
+\endfirsthead
+\multicolumn{7}{l}{Продолжение таблицы~\thetable}\\
+\hline
+\centering Код & \centering Операция & \centering До, мс & \centering После, мс & \centering Уск., × & \centering Блоков до & \centering\arraybackslash Блоков после \\
+\hline
+\endhead
+\hline
+\endfoot
+\code{Q1} & Открытые задачи проекта (\code{v\ub task\ub cards}) & \raggedleft 5,10 & \raggedleft 4,78 & \raggedleft 1,1 & \raggedleft 337 & \raggedleft\arraybackslash 107 \\
+\hline
+\code{Q2} & Загрузка спринтов (\code{v\ub sprint\ub load}) & \raggedleft 18,58 & \raggedleft 4,10 & \raggedleft 4,5 & \raggedleft 1~684 & \raggedleft\arraybackslash 63 \\
+\hline
+\code{Q3} & Планирование в спринт (триггер \code{PM004}) & \raggedleft 13,33 & \raggedleft 4,65 & \raggedleft 2,9 & \raggedleft 2~191 & \raggedleft\arraybackslash 539 \\
+\hline
+\code{Q4} & История статусов задачи (карточка) & \raggedleft 14,63 & \raggedleft 0,74 & \raggedleft 19,8 & \raggedleft 2~923 & \raggedleft\arraybackslash 4 \\
+\hline
+\code{Q5} & Нагрузка и активность (коррелированный) & \raggedleft 19~362,83 & \raggedleft 391,14 & \raggedleft 49,5 & \raggedleft 7~289~090 & \raggedleft\arraybackslash 66~426 \\
+\hline
+\code{Q6} & Отчёт 1: риски по всей студии & \raggedleft 84,85 & \raggedleft 94,97 & \raggedleft 0,9 & \raggedleft 1~787 & \raggedleft\arraybackslash 3~628 \\
+\hline
+\code{Q7} & P\&L договора (\code{v\ub contract\ub pnl}) & \raggedleft 278,23 & \raggedleft 298,32 & \raggedleft 0,9 & \raggedleft 3~078 & \raggedleft\arraybackslash 8~086 \\
+\hline
+\code{Q8} & Отчёт 4: утилизация всей студии & \raggedleft 150,55 & \raggedleft 153,55 & \raggedleft 1,0 & \raggedleft 2~885 & \raggedleft\arraybackslash 4~726 \\
+\hline
+\code{W1} & Вставка 10~000 задач (с триггерами) & \raggedleft 680,31 & \raggedleft 829,44 & \raggedleft 0,8 & \raggedleft 79~661 & \raggedleft\arraybackslash 109~722 \\
+\hline
+\code{W2} & Обновление \code{priority} 10~000 задач & \raggedleft 546,78 & \raggedleft 659,96 & \raggedleft 0,8 & \raggedleft 179~293 & \raggedleft\arraybackslash 274~162 \\
+\hline
+\code{W3} & Вынос 10~000 задач из спринтов & \raggedleft 579,91 & \raggedleft 609,07 & \raggedleft 1,0 & \raggedleft 207~186 & \raggedleft\arraybackslash 279~397 \\
+\hline
+\code{W4} & Каскадное удаление 100 задач проекта & \raggedleft 2~102,68 & \raggedleft 10,29 & \raggedleft 204,2 & \raggedleft 285 & \raggedleft\arraybackslash 216 \\
+\hline
+\end{gosttable}
+
+Разбор планов выполнения показал четыре закономерности [6]:
+\begin{enumerate}
+  \item точечные выборки и коррелированные подзапросы (\code{Q2}–\code{Q5}) ускорились кратно: в \code{Q4} \code{Parallel Seq Scan + Sort} по 326~845 строкам заменён на один \code{Index Scan} по \code{ix\ub history\ub task} (19,8×, 2~923 → 4 блока); в \code{Q5} устранено 3~617 полных сканирований \code{comments} (49,5×, снижение чтений буферов в 109 раз); частичный \code{ix\ub tasks\ub sprint} ускорил \code{Q2} в 4,5 раза и триггер \code{Q3} в 2,9 раза;
+  \item в \code{Q1} время почти не изменилось (уже работал префикс \code{uq\ub tasks\ub project\ub title}), но \code{ix\ub marks\ub tasks\ub task} сократил чтения блоков в 3,1 раза;
+  \item агрегатные отчёты \code{Q6} и \code{Q8} охватывают все активные проекты, где \code{Seq Scan + Hash Join} дешевле индексного доступа. В \code{Q7} двойное обращение к CTE \code{task\ub fact} внутри \code{v\ub contract\ub pnl} приводит к его материализации без проталкивания фильтра проекта; для высокочастотных срезов целесообразна материализация по аналогии с \code{mv\ub project\ub stats};
+  \item массовые вставка \code{W1} и обновление \code{W2} замедлились на 18–20~\% из-за обновления новых B-tree индексов (и отсутствия HOT-обновлений при переполнении страниц), зато каскадное удаление 100 задач (\code{W4}) ускорилось в 204,2 раза (2,1 с → 10,3 мс), так как индексы на дочерних сторонах FK устранили повторные полные сканирования \code{comments} и \code{task\ub status\ub history}.
+\end{enumerate}
+
+% =========================================================================
+% РАЗДЕЛ 6. АВТОМАТИЗИРОВАННОЕ ТЕСТИРОВАНИЕ И РАЗВЁРТЫВАНИЕ
+% =========================================================================
+\section{Автоматизированное тестирование и развёртывание}
+
+\subsection{Методика и структура набора автотестов}
+
+Автоматизированное тестирование выполнено на pytest [8] через \code{FastAPI TestClient} к PostgreSQL 16 под ролью \code{pm\ub app}. Фикстуры-фабрики (\code{tests/conftest.py}) обеспечивают изоляцию при \code{SEED\ub DEMO=0} и \code{1}; 99 тестов в 8 модулях закрывают раздел 8 ТЗ (таблица~\ref{tab:tests}).
+
+\begin{gosttable}{tab:tests}{Состав набора автоматизированных тестов и покрытие требований ТЗ}{|p{3.4cm}|p{1.4cm}|p{2.1cm}|p{8.3cm}|}
+\hline
+\centering Модуль & \centering Тестов & \centering Пункт ТЗ & \centering\arraybackslash Проверяемая функциональность \\
+\hline
+\endfirsthead
+\multicolumn{4}{l}{Продолжение таблицы~\thetable}\\
+\hline
+\centering Модуль & \centering Тестов & \centering Пункт ТЗ & \centering\arraybackslash Проверяемая функциональность \\
+\hline
+\endhead
+\hline
+\endfoot
+\code{test\ub smoke.py} & \raggedleft 5 & Каркас & Готовность \code{/health}, роль \code{pm\ub app}, OpenAPI, запрет записи в \code{audit\ub log} (\code{42501}) \\
+\hline
+\code{test\ub constraints.py} & \raggedleft 41 & Т8.1 & Коды \code{PM001}–\code{PM010}, \code{UNIQUE}, \code{EXCLUDE}, \code{CHECK}, \code{RESTRICT}, валидация Pydantic \\
+\hline
+\code{test\ub crud.py} & \raggedleft 21 & Т8.2, Т7.1 & CRUD основных сущностей, 11 фильтров задач, сортировка и пагинация \\
+\hline
+\code{test\ub scenarios.py} & \raggedleft 7 & Т8.2, Т7.2 & Сквозные сценарии и сверка \code{mv\ub project\ub stats} с живыми агрегатами \\
+\hline
+\code{test\ub transactions.py} & \raggedleft 11 & Т8.3 & Атомарность составных операций и полный откат при сбое \\
+\hline
+\code{test\ub analytics.py} & \raggedleft 7 & Т8.4 & Сверка Отчётов 1–4, \code{v\ub contract\ub pnl}, \code{employee\ub rate\ub on}, 10 запросов, аудита и защиты фактов (\code{017}) \\
+\hline
+\code{test\ub concurrency.py} & \raggedleft 5 & Т5, Т8.1 & Параллельные гонки через \code{threading.Barrier} (\code{PM004}, \code{PM008}, \code{PM010}) и retry \code{40001} \\
+\hline
+\code{test\ub imports.py} & \raggedleft 2 & Т7.2, Т8.2 & Пакетный импорт CSV: 8 видов ошибок валидации и \code{422 INVALID\ub CSV} \\
+\hline
+\end{gosttable}
+
+\subsection{Воспроизводимое развёртывание в Docker Compose}
+
+Система запускается командой \code{docker compose up -d -{}-build} [9] после задания \code{PGPASSWORD} и \code{APP\ub DB\ub PASSWORD} в \code{.env}. В \code{docker-compose.yml} описаны четыре сервиса:
+\begin{itemize}
+  \item \code{db} (\code{postgres:16-alpine}) — применяет 17 миграций, сиды (\code{SEED\ub DEMO}), обновляет \code{mv\ub project\ub stats} и задаёт пароль \code{pm\ub app};
+  \item \code{api} — стартует после \code{healthy} БД, открывает UI (\code{/}), Swagger (\code{/docs}) и \code{/health};
+  \item \code{refresher} — пересчитывает \code{mv\ub project\ub stats} каждые \code{STATS\ub REFRESH\ub SEC} секунд под \code{pm\ub app};
+  \item \code{tests} (профиль \code{test}) — прогон 99 автотестов командой \code{docker compose run -{}-rm tests}.
+\end{itemize}
+
+% =========================================================================
+% ЗАКЛЮЧЕНИЕ (конец основного текста)
+% =========================================================================
+\goststruct{ЗАКЛЮЧЕНИЕ}
+
+В ходе курсовой работы спроектирована и реализована информационная система Studio PSA Platform для управления проектами, ресурсной ёмкостью и финансовой рентабельностью IT-студии на основе PostgreSQL 16 и FastAPI. Все требования технического задания выполнены в полном объёме:
+\begin{enumerate}
+  \item построена модель данных в 3НФ (14 предметных и 3 служебные таблицы, 17 миграций) с обоснованными ссылочными действиями, составными внешними ключами и ограничениями \code{EXCLUDE USING gist};
+  \item реализован аналитический контур из 10 операционных запросов, 4 многоэтапных отчётов, 3 представлений и конкурентно обновляемой витрины \code{mv\ub project\ub stats};
+  \item серверная логика и аудит вынесены в PostgreSQL (8 хранимых функций, бизнес-триггеры \code{PM001}–\code{PM010}, аудит \code{SECURITY DEFINER}, защита финансовых фактов правами роли \code{pm\ub app});
+  \item подтверждена атомарность составных операций и защита от 5 сценариев гонок, включая кросс-табличную гонку аллокации и обработку \code{SERIALIZABLE} (\code{40001});
+  \item проведено исследование производительности на 100~045 задачах: индексы миграции \code{011} обеспечили ускорение от 2,9× до 204,2× при обоснованном компромиссе на массовой записи;
+  \item создан REST API без ORM с валидацией, пагинацией, обработкой ошибок БД, OpenAPI, веб-интерфейсом, 99 автотестами и развёртыванием в Docker Compose.
+\end{enumerate}
+
+Индивидуальный вклад автора (Устинов А.А.) включает проектирование схемы и всех 17 миграций PostgreSQL, реализацию ограничений, триггеров, функций, сидов и стенда конкурентного доступа, разработку 10 запросов, 4 отчётов и эталонной сверки, профилирование производительности на 100~000+ задачах, базовый каркас FastAPI, эндпоинты аналитики, отчётов, импорта CSV и аудита, а также автотесты аналитики, конкурентности и импорта.
+
+\label{LastMainPage}
+
+% =========================================================================
+% СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ
+% =========================================================================
+\goststruct{СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ}
+
+\begin{enumerate}[label=\arabic*., leftmargin=*, labelindent=\parindent, labelsep=0.5em, itemsep=3pt]
+  \item PostgreSQL 16 Documentation [Электронный ресурс] / The PostgreSQL Global Development Group. — URL: \url{https://www.postgresql.org/docs/16/} (дата обращения: 14.12.2026).
+  \item FastAPI Documentation [Электронный ресурс]. — URL: \url{https://fastapi.tiangolo.com/} (дата обращения: 14.12.2026).
+  \item Дейт, К. Дж. Введение в системы баз данных / К. Дж. Дейт ; пер. с англ. — 8-е изд. — М.~: Вильямс, 2019. — 1328 с.
+  \item Коннолли, Т. Базы данных. Проектирование, реализация и сопровождение. Теория и практика / Т. Коннолли, К. Бегг ; пер. с англ. — 3-е изд. — М.~: Вильямс, 2017. — 1440 с.
+  \item Psycopg 3 Documentation [Электронный ресурс]. — URL: \url{https://www.psycopg.org/psycopg3/docs/} (дата обращения: 14.12.2026).
+  \item Рогов, Е. В. PostgreSQL 16 изнутри / Е. В. Рогов. — М.~: ДМК Пресс, 2024. — 660 с.
+  \item Клеппманн, М. Высоконагруженные приложения. Программирование, масштабирование, поддержка / М. Клеппманн ; пер. с англ. — СПб.~: Питер, 2020. — 640 с.
+  \item pytest Documentation [Электронный ресурс]. — URL: \url{https://docs.pytest.org/} (дата обращения: 14.12.2026).
+  \item Docker Compose Documentation [Электронный ресурс]. — URL: \url{https://docs.docker.com/compose/} (дата обращения: 14.12.2026).
+  \item ГОСТ 7.32–2017. Система стандартов по информации, библиотечному и издательскому делу. Отчет о научно-исследовательской работе. Структура и правила оформления. — Введ. 2018-07-01. — М.~: Стандартинформ, 2017. — 32 с.
+\end{enumerate}
+
+% =========================================================================
+% ПРИЛОЖЕНИЕ А (альбомный лист А4 — ER-диаграмма в нотации Чена)
+% =========================================================================
+\clearpage
+\paperwidth=297mm
+\paperheight=210mm
+\pdfpagewidth=297mm
+\pdfpageheight=210mm
+\newgeometry{textwidth=257mm,textheight=172mm,left=20mm,top=14mm}
+\phantomsection
+\addcontentsline{toc}{section}{ПРИЛОЖЕНИЕ А (обязательное) ER-диаграмма в нотации Чена}
+
+\begin{singlespacing}
+\begin{center}
+  {\normalfont\normalsize\bfseries ПРИЛОЖЕНИЕ А}\\[2pt]
+  {\normalfont\normalsize (обязательное)}\\[4pt]
+  {\normalfont\normalsize\bfseries ER-диаграмма в нотации Чена}\\[8pt]
+  \includegraphics[width=235mm,height=140mm,keepaspectratio]{docs/er_chen.png}\\[6pt]
+  {\normalfont\normalsize Рисунок А.1 – ER-диаграмма базы данных в нотации Чена}\label{LastDocPage}
+\end{center}
+\end{singlespacing}
+
+\end{document}
