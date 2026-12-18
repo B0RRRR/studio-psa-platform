@@ -1,4 +1,4 @@
--- Операционные и аналитические запросы системы управления проектами.
+-- Операционные и аналитические запросы
 -- psql -f db/queries/queries.sql [-v today=2026-11-14] [-v project=MBANK]
 \if :{?today}
 \else
@@ -9,7 +9,7 @@
     \set project TRACK
 \endif
 
--- 1. Доска текущего спринта проекта (многотабличное соединение, внешние соединения)
+-- 1. Доска текущего спринта проекта
 -- что в спринте, у кого, в каком
 -- состоянии, сколько обсуждают. Задача без исполнителя и без комментариев
 -- тоже показывается.
@@ -32,7 +32,7 @@ WHERE p.code = :'project' AND s.status = 'active'
 GROUP BY p.code, t.task_id, u.full_name, m.role
 ORDER BY array_position(ARRAY['todo', 'in_progress', 'review', 'done'], t.status::text), t.priority;
 
--- 2. Задачи для эскалации руководителю (условия по нескольким таблицам)
+-- 2. Задачи для эскалации руководителю
 -- Незавершённые задачи высокого приоритета (1–2) действующих проектов, срок которых
 -- прошёл или наступит в ближайшие 7 дней. Руководитель берётся из участников проекта.
 SELECT p.code || '-' || t.task_id                AS task_key,
@@ -54,7 +54,7 @@ WHERE p.status = 'active'
   AND t.due_date <= :'today'::date + 7
 ORDER BY days_left, t.priority;
 
--- 3. Перегруженные сотрудники (агрегаты, GROUP BY, HAVING)
+-- 3. Перегруженные сотрудники
 -- Часы незавершённых задач в действующих проектах; показываются те, у кого
 -- больше 40 ч. Неоценённые задачи SUM не учитывает — их число выводится отдельно.
 SELECT u.full_name                         AS employee,
@@ -72,7 +72,7 @@ GROUP BY u.user_id
 HAVING sum(t.estimate_hours) > 40
 ORDER BY open_hours DESC;
 
--- 4. Сотрудники с просроченными задачами (EXISTS)
+-- 4. Сотрудники с просроченными задачами
 SELECT u.full_name, u.email
 FROM users u
 WHERE EXISTS (
@@ -86,7 +86,7 @@ WHERE EXISTS (
 )
 ORDER BY u.full_name;
 
--- 5. Действующие проекты без тестировщика (NOT EXISTS)
+-- 5. Действующие проекты без тестировщика
 SELECT p.code,
        p.name,
        p.status,
@@ -97,7 +97,7 @@ WHERE p.status IN ('planned', 'active')
                   WHERE pm.project_id = p.project_id AND pm.role = 'tester')
 ORDER BY p.start_date;
 
--- 6. Участники без задач в своём проекте (внешнее соединение + IS NULL)
+-- 6. Участники без задач в своём проекте
 SELECT p.code, u.full_name AS member, pm.role, pm.joined_at
 FROM project_members pm
 JOIN projects p   ON p.project_id = pm.project_id
@@ -108,7 +108,7 @@ WHERE p.status IN ('planned', 'active')
   AND t.task_id IS NULL
 ORDER BY p.code, pm.role, u.full_name;
 
--- 7. Скорость команды по спринтам (оконные функции LAG, AVG OVER, RANK)
+-- 7. Скорость команды по спринтам
 -- Скорость - часы задач, выполненных в закрытом спринте. Изменение к прошлому
 -- спринту (LAG), скользящее среднее за три спринта — база для планирования
 -- следующего спринта, место спринта по скорости в проекте (RANK).
@@ -168,7 +168,7 @@ GROUP BY p.code
 HAVING count(*) >= 10
 ORDER BY p85_days DESC;
 
--- 9. Вклад исполнителей за последние 30 дней (RANK и доля через SUM OVER)
+-- 9. Вклад исполнителей за последние 30 дней
 -- Часы выполненных задач каждого исполнителя, его место и доля в проекте.
 WITH done AS (
     SELECT project_id, assignee_id, count(*) AS tasks, sum(estimate_hours) AS hours
@@ -190,7 +190,7 @@ JOIN users u    ON u.user_id = d.assignee_id
 ORDER BY p.code, rank;
 
 
--- 10. Нагрузка и активность участника в проекте (коррелированные подзапросы)
+-- 10. Нагрузка и активность участника в проекте
 -- Для каждого участника действующего проекта подзапросы берут проект и
 -- сотрудника из текущей строки внешнего запроса и считают его незавершённые
 -- задачи, их часы и время последнего комментария в этом проекте.
